@@ -1,0 +1,74 @@
+name: 缺陷报告 / Bug report
+description: 报告错误、崩溃或与预期不符的刀路/OCR 结果
+title: "[Bug] "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请先确认没有重复 Issue，并**不要上传客户图纸、完整生产程序或含个人信息的照片**。
+        安全披露请走 [SECURITY.md](https://github.com/xxxhao/toolpath-lens/blob/main/SECURITY.md)，不要公开提交漏洞细节。
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 问题描述
+      description: 发生了什么？你期望发生什么？
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开…
+        2. 导入/输入…
+        3. 点击…
+    validations:
+      required: true
+  - type: input
+    id: program
+    attributes:
+      label: 最小复现程序（已脱敏）
+      description: 如果问题与 CNC 解析/模拟有关，请贴出能复现的最短 G 代码；如涉密请留空并说明。
+  - type: dropdown
+    id: machine
+    attributes:
+      label: 机床方言
+      options:
+        - 自动识别
+        - 发那科 Fanuc
+        - 马扎克 Mazak EIA/ISO
+        - 大隈 Okuma OSP
+        - 兄弟 Brother
+        - 与机床方言无关
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 设备与浏览器
+      description: 手机型号 / 系统 / 浏览器版本；是否安装为 PWA；是否离线。
+      placeholder: e.g. Pixel 8 / Android 16 / Chrome 141 / 已安装 PWA / 离线
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 刀路速览版本或提交
+      placeholder: e.g. 0.1.0 或 commit abc1234
+  - type: dropdown
+    id: severity
+    attributes:
+      label: 影响程度
+      options:
+        - 一般问题 / 体验
+        - 主要功能不可用
+        - 诊断结果可能误导安全判断（请务必说明）
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 截图或控制台日志
+      description: 可拖入截图（请先打码）。
+

@@ -1,0 +1,12 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞披露 / Security
+    url: https://github.com/xxxhao/toolpath-lens/security/advisories/new
+    about: 请私下报告可能误导安全判断或影响隐私的问题。
+  - name: 贡献指南 / Contributing
+    url: https://github.com/xxxhao/toolpath-lens/blob/main/CONTRIBUTING.md
+    about: 分支策略、提交规范以及如何新增机床方言或 OCR 样本。
+  - name: 路线图 / Roadmap
+    url: https://github.com/xxxhao/toolpath-lens/blob/main/docs/ROADMAP.md
+    about: 查看 Now / Next / Later 计划。
+

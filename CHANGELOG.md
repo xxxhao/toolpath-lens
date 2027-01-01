@@ -1,0 +1,31 @@
+# 更新日志 / Changelog
+
+本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 的结构，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
+
+## [Unreleased]
+
+后续工作请查看 [docs/ROADMAP.md](docs/ROADMAP.md)。
+
+## [0.1.0] - 2027-01-01
+
+首个公开版本，目标是把“编辑程序—识别程序—预演刀路”的核心流程带到手机上，并保持离线可用。
+
+### Added
+
+- 移动端优先的 PWA 外壳：可安装到主屏幕，应用壳、字体、图标和本地 OCR 资源由 Service Worker 预缓存；
+- 程序编辑器：语法高亮、行号、示例程序、导入/导出与本地文件库；
+- 本地 OCR：Tesseract.js（WASM）在浏览器内执行，支持拍照/相册输入、图像增强与识别结果校对；不调用云端 AI；
+- 机床方言配置：发那科 Fanuc、马扎克 Mazak EIA/ISO、大隈 Okuma OSP（EIA/ISO 常用子集）、兄弟 Brother；
+- G 代码解析与刀路预演：定位/直线/圆弧插补、单位与坐标模式、常见固定循环、子程序、工件坐标偏置、刀路分段回放、统计与诊断；
+- 多视角刀路视图、图层开关、播放/暂停、倍率与拖动进度；
+- 文档与项目治理：README、架构说明、路线图、贡献指南、Issue/PR 模板与 GitHub Pages 在线部署（CI/Pages Actions 工作流定义保存在 `ci-workflows` 分支，需具备 `workflow` 权限的账号启用）。
+
+### Known limitations
+
+- 不解析 Mazatrol 会话式单元，不支持车削/多通道/多轴联动、完整宏程序（变量、表达式、条件跳转）和全量 OEM 专用循环；
+- G41/G42 刀具半径补偿、材料去除、真实碰撞/干涉与机床运动学不在本版本范围内；
+- OCR 对倾斜、反光、低分辨率照片的准确率有限，必须人工校对；
+- 首次加载需要联网下载 PWA 与 OCR 资源，之后可离线使用。
+
+[Unreleased]: https://github.com/xxxhao/toolpath-lens/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/xxxhao/toolpath-lens/releases/tag/v0.1.0

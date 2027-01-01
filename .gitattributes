@@ -1,0 +1,6 @@
+# Store source and docs with LF; treat binary assets as binary.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.woff2 binary
