@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setTextZoom(100);
         settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setUserAgentString(settings.getUserAgentString() + " ToolpathLensAndroid/0.4.0");
+        settings.setUserAgentString(settings.getUserAgentString() + " ToolpathLensAndroid/0.5.0");
 
         webView.addJavascriptInterface(new NativeBridge(), "ToolpathNative");
         webView.setWebViewClient(new LocalContentClient());

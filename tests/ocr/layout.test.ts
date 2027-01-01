@@ -26,6 +26,22 @@ describe('findBoxColumnBoundaries', () => {
     }));
     expect(findBoxColumnBoundaries(items, 1000, 900)).toEqual([]);
   });
+
+  it('长注释少量伸入栏缝、栏缝很窄时仍能识别两栏', () => {
+    const items = Array.from({ length: 10 }, (_, index) => ({
+      text: 'G01 X10. Y20.',
+      box: box(40, 100 + index * 45, 500, 30),
+    }));
+    items.push({ text: 'G0 G90 G54 X106.10 Y90.53 M03 S8000 (LONG)', box: box(40, 145, 710, 30) });
+    items.push(...Array.from({ length: 10 }, (_, index) => ({
+      text: 'G0 X-1. Y-2.',
+      box: box(770, 100 + index * 45, 400, 30),
+    })));
+    const boundaries = findBoxColumnBoundaries(items, 1800, 800);
+    expect(boundaries).toHaveLength(1);
+    expect(boundaries[0]).toBeGreaterThan(540);
+    expect(boundaries[0]).toBeLessThan(770);
+  });
 });
 
 describe('findImageColumnGutters', () => {

@@ -6,6 +6,20 @@
 
 暂无。
 
+## [0.5.0] - 2027-01-01
+
+### Added
+
+- 选图后新增**放大确认预览**：拍照、相册或示例选图返回后先等比例显示完整照片，可双指捏合、鼠标滚轮、−/+ 按钮或“适应”缩放，并拖动查看细节；点“确认使用，下一步截取”后才进入手动截取，不满意可点“重新选择”，不会一点就跳过预览。
+- E2E 覆盖：选图后先出现预览而不直接进入裁剪；放大按钮（100% → 135%）、滚轮缩放（→159%）、适应屏幕回到 100%、确认后才打开手动截取。
+
+### Fixed
+
+- 修复 PP-OCR 行合并缺陷：原实现用会被小标点/碎片拉低的 `minH` 计算纵向重叠，导致上下相邻 G 代码行被逐级串并成巨型行；改用以行内**中位高度**计算重叠，恢复逐行输出。
+- 双栏版面检测不再被伸入栏缝的个别长注释误导：低覆盖阈值从最大覆盖的 5% 调整到 12%，仍要求两侧有足够文本量并保持栏内逐行聚类；本地实测用户提供的双栏屏幕照片由 **12 行 / 73%** 提升到 **40 行 / 90%**（PP-OCR，行序为左栏→右栏）。
+- OCR 清洗增强（仅代码区，不动括号注释）：`Y` 被读成 `V`、`X` 被读成 `%`、行首 `G01/G02/G03` 被读成 `001/C03`，以及 `G02/G03` 中 X 值与下一坐标粘连时保守补回 `Y` 地址；过滤屏幕顶部 `EIA`/倍率栏，保留行内 `%` 的 G 代码行；修复 Android WebView 上 `069` 被读成 `G69` 缺失行以及 `G0Z…` 被读成 `G07…` 的跨平台差异。
+- Android 版本更新到 0.5.0（versionCode 5）。
+
 ## [0.4.0] - 2027-01-01
 
 ### Added
@@ -72,7 +86,8 @@
 - OCR 对倾斜、反光、低分辨率照片的准确率有限，必须人工校对；
 - 首次加载需要联网下载 PWA 与 OCR 资源，之后可离线使用。
 
-[Unreleased]: https://github.com/xxxhao/toolpath-lens/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/xxxhao/toolpath-lens/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/xxxhao/toolpath-lens/releases/tag/v0.5.0
 [0.4.0]: https://github.com/xxxhao/toolpath-lens/releases/tag/v0.4.0
 [0.3.0]: https://github.com/xxxhao/toolpath-lens/releases/tag/v0.3.0
 [0.2.0]: https://github.com/xxxhao/toolpath-lens/releases/tag/v0.2.0

@@ -293,4 +293,29 @@ describe('点阵屏幕 / 增强引擎的 OCR 修复', () => {
   it('无 X/Y 的整圆圆弧也补回被读成裸数字的 I，并放在进给地址前', () => {
     expect(cleanOcrLine('G02114.3F700.').code).toBe('G02 I14.3 F700.');
   });
+
+  it('坐标 Y 被读成 V、X 被读成 % 时只在代码区修复', () => {
+    expect(cleanOcrLine('G02X0.v-100.70R20.00F1800.').code).toBe('G02 X0. Y-100.70 R20.00 F1800.');
+    expect(cleanOcrLine('G01%-105.50Y57.28').code).toBe('G01 X-105.50 Y57.28');
+    expect(cleanOcrLine('G03%-83.77Y58.2R102.').code).toBe('G03 X-83.77 Y58.2 R102.');
+  });
+
+  it('行首 G 被读成 0/C 时修复为 G0x', () => {
+    expect(cleanOcrLine('001X67.Y76.91').code).toBe('G01 X67. Y76.91');
+    expect(cleanOcrLine('C03X78.87Y90.53R-120.00').code).toBe('G03 X78.87 Y90.53 R-120.00');
+  });
+
+  it('注释中的 V 不被误改为 Y', () => {
+    expect(cleanOcrLine('G0Z62.02(GONG VI TU TAI)').code).toBe('G0 Z62.02 (GONG VI TU TAI)');
+  });
+
+  it('圆弧行 X 与下一坐标粘连时补回 Y 地址', () => {
+    expect(cleanOcrLine('C03 X78.8790.53R-120.00').code).toBe('G03 X78.87 Y90.53 R-120.00');
+    expect(cleanOcrLine('G03X-88.961-99.67R2.50').code).toBe('G03 X-88.96 Y-99.67 R2.50');
+  });
+
+  it('独立 G69 行首 G 被读成 0，以及 G0 后 Z 被读成 7 时修复', () => {
+    expect(cleanOcrLine('069;').code).toBe('G69');
+    expect(cleanOcrLine('G0769.095+0.005E').code).toBe('G0 Z69.095');
+  });
 });

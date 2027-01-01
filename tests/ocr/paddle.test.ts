@@ -18,6 +18,16 @@ describe('mergePaddleItemsToLines', () => {
     expect(lines[1].text).toBe('G03 X90. Y10. I0. J10.');
   });
 
+  it('小标点框不会让上下相邻程序行逐级串并', () => {
+    const lines = mergePaddleItemsToLines([
+      { text: 'G01 X10.', confidence: 0.9, box: box(10, 100, 300, 30) },
+      { text: ':', confidence: 0.8, box: box(320, 108, 6, 6) },
+      { text: 'G02 Y20.', confidence: 0.9, box: box(10, 125, 300, 30) },
+      { text: 'G03 X30.', confidence: 0.9, box: box(10, 150, 300, 30) },
+    ], 800, 400);
+    expect(lines.map((line) => line.text)).toEqual(['G01 X10.:', 'G02 Y20.', 'G03 X30.']);
+  });
+
   it('上方标题行与首行程序只有部分纵向重叠时不合并', () => {
     const lines = mergePaddleItemsToLines([
       { text: '@1G9118 7T5 - NT18Q-010YHH(26.', confidence: 0.89, box: box(36, 0, 1074, 91) },
@@ -59,12 +69,15 @@ describe('filterProgramLines', () => {
       { text: '@1G9118 7T5 - NT18Q-010YHH(26.' },
       { text: 'G01691X18.4F5000.' },
       { text: 'U 100%' },
+      { text: 'EIA T - 0NT180-010(26.10.21YH)' },
+      { text: '2 100x 100x W' },
+      { text: 'G01%-105.50Y57.28' },
       { text: '2号面刀具夹紧锥销补充润滑油' },
       { text: '%' },
       { text: '(2.25-3.55 PCD CAO XIDAO);' },
       { text: '$O0001.MIN%' },
       { text: '/G0 X0' },
     ]).map((line) => line.text);
-    expect(kept).toEqual(['G01691X18.4F5000.', '%', '(2.25-3.55 PCD CAO XIDAO);', '$O0001.MIN%', '/G0 X0']);
+    expect(kept).toEqual(['G01691X18.4F5000.', 'G01%-105.50Y57.28', '%', '(2.25-3.55 PCD CAO XIDAO);', '$O0001.MIN%', '/G0 X0']);
   });
 });

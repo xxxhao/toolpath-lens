@@ -30,6 +30,7 @@ import {
 } from '../ocr/crop';
 import type { ImageSource } from '../ocr/preprocess';
 import ImageCropper from './ImageCropper';
+import ImagePreviewConfirm from './ImagePreviewConfirm';
 import './ocrScreen.css';
 
 type Phase = 'idle' | 'recognizing' | 'done' | 'error';
@@ -89,11 +90,14 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [cropBusy, setCropBusy] = useState(false);
   const [cropper, setCropper] = useState<CropperState | null>(null);
+  const [pending, setPending] = useState<CropperState | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const runIdRef = useRef(0);
   const sourceUrlRef = useRef<string | null>(null);
   const cropperRef = useRef<CropperState | null>(null);
+  const pendingRef = useRef<CropperState | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const cropBusyRef = useRef(false);
   const decodeSeqRef = useRef(0);
 
@@ -102,6 +106,7 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
     decodeSeqRef.current += 1;
     if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current);
     if (cropperRef.current) URL.revokeObjectURL(cropperRef.current.previewUrl);
+    if (pendingRef.current) URL.revokeObjectURL(pendingRef.current.previewUrl);
   }, []);
 
   const configKey = JSON.stringify(enhance);
@@ -171,7 +176,7 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
       onNotify('图片超过 30 MB，请压缩后再试', 'warn');
       return;
     }
-    // 相册、拍照与示例都先进入手动截取；关闭或取消则保留当前已有照片和识别结果。
+    // 相册、拍照与示例都先进入「可放大确认预览」，确认后再进入手动截取；取消则保留当前结果。
     const seq = ++decodeSeqRef.current;
     setPhotoBusy(true);
     try {
@@ -187,10 +192,10 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
         name: picked.name || '相机照片',
         initialRect: FULL_CROP,
       };
-      const previous = cropperRef.current;
+      const previous = pendingRef.current;
       if (previous) window.setTimeout(() => URL.revokeObjectURL(previous.previewUrl), 0);
-      cropperRef.current = next;
-      setCropper(next);
+      pendingRef.current = next;
+      setPending(next);
     } catch {
       if (seq === decodeSeqRef.current) onNotify('照片读取失败，请换一张清晰的 JPG / PNG 图片重试', 'warn');
     } finally {
@@ -216,6 +221,31 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
     decodeSeqRef.current += 1;
     setPhotoBusy(false);
     closeCropper();
+  };
+
+  const cancelPending = () => {
+    if (photoBusy) return;
+    decodeSeqRef.current += 1;
+    const active = pendingRef.current;
+    pendingRef.current = null;
+    setPending(null);
+    if (active) window.setTimeout(() => URL.revokeObjectURL(active.previewUrl), 0);
+  };
+
+  const confirmPending = () => {
+    const active = pendingRef.current;
+    if (!active || cropBusyRef.current) return;
+    pendingRef.current = null;
+    setPending(null);
+    const previous = cropperRef.current;
+    if (previous) window.setTimeout(() => URL.revokeObjectURL(previous.previewUrl), 0);
+    cropperRef.current = active;
+    setCropper(active);
+  };
+
+  const reselectFromGallery = () => {
+    if (photoBusy) return;
+    galleryInputRef.current?.click();
   };
 
   const applyCrop = async (rect: CropRect) => {
@@ -365,7 +395,7 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
                   </label>
                   <label className="btn btn-secondary ocr-file-btn">
                     <Images size={17} /> 从相册选择
-                    <input className="ocr-file-overlay" type="file" accept="image/*" aria-label="从相册选择程序照片" onChange={onInputChange} />
+                    <input ref={galleryInputRef} className="ocr-file-overlay" type="file" accept="image/*" aria-label="从相册选择程序照片" onChange={onInputChange} />
                   </label>
                 </div>
                 <button type="button" className="text-btn ocr-sample-btn" onClick={() => void loadSample()} disabled={sampleLoading}>
@@ -446,7 +476,7 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
                     </label>
                     <label className="btn btn-ghost btn-small ocr-file-btn">
                       <Images size={15} /> 相册
-                      <input className="ocr-file-overlay" type="file" accept="image/*" aria-label="从相册重新选择" onChange={onInputChange} />
+                      <input ref={galleryInputRef} className="ocr-file-overlay" type="file" accept="image/*" aria-label="从相册重新选择" onChange={onInputChange} />
                     </label>
                   </div>
                 </div>
@@ -577,7 +607,7 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
         </div>
       </div>
 
-      {photoBusy && !cropper && (
+      {photoBusy && !cropper && !pending && (
         <div className="ocr-photo-busy" role="status" aria-live="polite">
           <span><RefreshCw size={16} className="spin-icon" /> 正在读取照片…</span>
         </div>
@@ -593,6 +623,19 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
           busy={cropBusy}
           onCancel={cancelCropper}
           onConfirm={(rect) => void applyCrop(rect)}
+        />
+      )}
+      {pending && (
+        <ImagePreviewConfirm
+          key={pending.previewUrl}
+          imageUrl={pending.previewUrl}
+          imageWidth={pending.source.width}
+          imageHeight={pending.source.height}
+          fileName={pending.name}
+          busy={photoBusy}
+          onCancel={cancelPending}
+          onReselect={reselectFromGallery}
+          onConfirm={confirmPending}
         />
       )}
     </section>

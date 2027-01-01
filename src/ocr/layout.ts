@@ -56,7 +56,9 @@ export function findBoxColumnBoundaries(items: BoxLike[], imageWidth?: number, i
   if (maxCov <= 0 || total <= 0) return [];
   const prefix = new Float64Array(W + 1);
   for (let x = 0; x < W; x++) prefix[x + 1] = prefix[x] + coverage[x];
-  const lowLimit = maxCov * 0.05;
+  // 栏缝里可能被左右栏伸出的长注释少量穿过（低覆盖率，但通常不到 10%）；
+  // 用 12% 阈值仍能可靠区分贯穿整列的空白与正常的满行代码。
+  const lowLimit = maxCov * 0.12;
   const minWidth = Math.max(12, Math.round(W * 0.018));
   const start = Math.floor(W * 0.15);
   const end = Math.ceil(W * 0.85);

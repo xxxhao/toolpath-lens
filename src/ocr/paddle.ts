@@ -272,7 +272,16 @@ interface BoxRow {
   top: number;
   bottom: number;
   minH: number;
+  center: number;
+  heights: number[];
   boxed: boolean;
+}
+
+function rowMedianHeight(row: BoxRow): number {
+  if (!row.heights.length) return Math.max(1, row.minH);
+  const sorted = row.heights.slice().sort((a, b) => a - b);
+  // 取上中位数：2 个框 [正常行高, 小标点] 时仍保留正常行高，避免中位数被小框拉低。
+  return Math.max(1, sorted[Math.floor(sorted.length / 2)]);
 }
 
 function clusterBoxItems(items: CleanPaddleItem[]): BoxRow[] {
@@ -282,28 +291,32 @@ function clusterBoxItems(items: CleanPaddleItem[]): BoxRow[] {
     const box = item.box!;
     const top = box.y;
     const bottom = box.y + box.height;
+    const cy = (top + bottom) / 2;
     const h = Math.max(1, box.height);
     let best: { row: BoxRow; ratio: number } | null = null;
     for (const row of rows) {
       if (!row.boxed) continue;
       const overlap = Math.max(0, Math.min(bottom, row.bottom) - Math.max(top, row.top));
       if (overlap <= 0) continue;
-      const ratio = overlap / Math.min(h, row.minH);
+      // 分母用行内“中位高度”，不能使用会被标点/小碎片拉低的 minH：
+      // 否则行高下限变小后，上下相邻但仅轻微重叠的行会被逐级串并成巨型行。
+      const ratio = overlap / Math.min(h, rowMedianHeight(row));
       if (ratio >= 0.65 && (!best || ratio > best.ratio)) best = { row, ratio };
     }
     if (best) {
-      best.row.items.push(item);
-      best.row.top = Math.min(best.row.top, top);
-      best.row.bottom = Math.max(best.row.bottom, bottom);
-      best.row.minH = Math.min(best.row.minH, h);
+      const row = best.row;
+      row.items.push(item);
+      row.top = Math.min(row.top, top);
+      row.bottom = Math.max(row.bottom, bottom);
+      row.minH = Math.min(row.minH, h);
+      row.heights.push(h);
+      // 用行内平均中心；比使用不断扩张的 top/bottom 更稳定。
+      row.center += (cy - row.center) / row.items.length;
     } else {
-      rows.push({ items: [item], top, bottom, minH: h, boxed: true });
+      rows.push({ items: [item], top, bottom, minH: h, center: cy, heights: [h], boxed: true });
     }
   }
-  rows.sort((a, b) => {
-    if (a.boxed !== b.boxed) return a.boxed ? -1 : 1;
-    return (a.top + a.bottom) / 2 - (b.top + b.bottom) / 2;
-  });
+  rows.sort((a, b) => a.center - b.center);
   return rows;
 }
 
@@ -379,13 +392,17 @@ export function filterProgramLines(lines: RawOcrLine[]): RawOcrLine[] {
       const text = line.text;
       if (!text) return false;
       if (!/^[A-Za-z0-9%(/$]/.test(text)) return false;
+      // 机床屏幕顶部的标题/倍率栏（EIA 标题、2 100x 100x W 等），不是程序行。
+      if (/^(?:EIA\b|\d+\s+100[xX]\b.*100[xX]\b|W\s+100X\b)/i.test(text)) return false;
       if (/[\u3400-\u9fff]/.test(text) && !text.includes('(')) return false;
       const outsideComment = text.split('(')[0];
       if (outsideComment.includes('%')) {
         const trimmed = outsideComment.trim();
         const purePercent = /^%+[;:.,\s]*$/.test(trimmed);
         const okumaHeader = /^%?(?:[$S5])?[O0Q][0-9A-Z]{3,6}[.,]MIN%?$/i.test(trimmed);
-        if (!purePercent && !okumaHeader) return false;
+        // 行内的 % 有时是 X 的误读（如 G01%-105.50）；只有真正的百分比 UI 才过滤。
+        const percentAsAddress = /^[A-Z]/i.test(trimmed) && /%[+-]?(?:\d|\.\d)/.test(trimmed);
+        if (!purePercent && !okumaHeader && !percentAsAddress) return false;
       }
       return true;
     });

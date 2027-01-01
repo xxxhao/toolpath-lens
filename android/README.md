@@ -4,7 +4,7 @@
 
 - 最低系统：Android 10（API 29）
 - 应用 ID：`io.github.xxxhao.toolpathlens`
-- 版本：0.4.0（versionCode 4）
+- 版本：0.5.0（versionCode 5）
 - 权限：仅 `INTERNET`（WebView 加载本地 `appassets` 及打开外部链接所需，不用于上传数据）
 
 ## 已实现的 WebView 适配
@@ -39,10 +39,10 @@ gradle assembleRelease --no-daemon
 
 ## 验证状态
 
-- **已验证**：Gradle release 构建成功；APK v2 签名验证通过；`aapt2 dump badging` 确认包名、版本 0.4.0（versionCode 4）、minSdk 29、targetSdk 34、应用名与启动 Activity；APK 内容包含全部前端与双 OCR 资源（`ocr/ppu/ort/ort-wasm-simd-threaded.wasm` 14,848,852 字节、PP-OCRv5 English / v6 tiny 模型与词典）；解包出的 `eng.traineddata.gz.bin` 为 2,952,873 字节且以 gzip 魔数 `1F 8B` 开头；
-- **已验证（Android 14 模拟器）**：通过 ApkStart 0.5.0 的 Android 14（API 34）Google Play x86_64 模拟器实际安装运行。**0.4.0 验证**了启动与版本（0.4.0 / versionCode 4）、刀路页默认 5× 的回放速度条（连按两次 − 降到 1× · 实时）、相册选择双栏程序图后本地 PP-OCR 识别并按“左栏→右栏”拼成 **21 行（91% 置信度、约 1.7 秒）**；**0.3.0 已验证**内置 Tesseract OCR、相册选图后重新识别、手动截取识别区域、真实马扎克机床屏幕照片自动触发本地 PP-OCR 增强（11 行、88% 置信度、约 3.1 秒），以及导出 `.nc` 到 `下载/ToolpathLens/`；
+- **已验证**：Gradle release 构建成功；APK v2 签名验证通过；`aapt2 dump badging` 确认包名、版本 0.5.0（versionCode 5）、minSdk 29、targetSdk 34、应用名与启动 Activity；APK 内容包含全部前端与双 OCR 资源（`ocr/ppu/ort/ort-wasm-simd-threaded.wasm` 14,848,852 字节、PP-OCRv5 English / v6 tiny 模型与词典）；解包出的 `eng.traineddata.gz.bin` 为 2,952,873 字节且以 gzip 魔数 `1F 8B` 开头；
+- **已验证（Android 14 模拟器）**：通过 ApkStart 0.5.0 的 Android 14（API 34）Google Play x86_64 模拟器实际安装运行。**0.5.0 验证**了启动与版本（0.5.0 / versionCode 5）、选图返回后先进入可放大确认预览（放大到 182% 再确认，确认前不进入裁剪）、确认后手动截取，以及用户提供的双栏机床屏幕照片在本地 PP-OCR 下识别并按“左栏→右栏”接续（41 行、90% 置信度、约 7.0 秒）；**0.4.0 已验证**默认 5× 回放速度条（连按两次 − 降到 1× · 实时）和双栏样图 21 行 / 91% / 约 1.7 秒；**0.3.0 已验证**内置 Tesseract、手动截取、真实马扎克屏幕照片自动触发 PP-OCR（11 行、88% / 约 3.1 秒）以及导出 `.nc` 到 `下载/ToolpathLens/`；
 - **尚未验证**：原生相机拍照链路（模拟器未配置摄像头）。首次安装后请实际验证「拍照识别」；如遇问题请附机型、Android 版本与操作步骤到 GitHub Issues。
 
 ## 发布
 
-APK 作为 GitHub Release 附件发布（当前为 `v0.4.0` 的 `toolpath-lens-v0.4.0-android.apk`），不提交到 Git 历史。Android 10+ 用户可允许“安装未知应用”后直接安装。
+APK 作为 GitHub Release 附件发布（当前为 `v0.5.0` 的 `toolpath-lens-v0.5.0-android.apk`），不提交到 Git 历史。Android 10+ 用户可允许“安装未知应用”后直接安装。

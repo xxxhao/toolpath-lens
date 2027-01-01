@@ -323,6 +323,43 @@ function scoreToConfidence(base: number, corrections: number, removed: number, w
 function repairAddressConfusions(spaced: string): { text: string; corrections: number } {
   let text = spaced;
   let corrections = 0;
+  // 行首 G01/G02/G03 的首字母 G 被误读为 0/C（如 001X67 → G01 X67、C03X78 → G03 X78）。
+  text = text.replace(/^(?:[0O]{2}|C0?)([123])(?=\s*[A-Z])/, (_match, digit: string) => {
+    corrections++;
+    return 'G0' + digit;
+  });
+  // 行首 G 被读成 0 的短 G 代码（如 069; → G69）。
+  text = text.replace(/^0([0-9]{1,2})(?![0-9])/, (_match, digits: string) => {
+    corrections++;
+    return 'G' + digits;
+  });
+  // G0 移动后的 Z 地址被读成 7 且紧跟数字（如 G0769.095+0.005E → G0Z69.095）。
+  text = text.replace(/\bG07(?=[0-9])/g, () => {
+    corrections++;
+    return 'G0Z';
+  });
+  // G02/G03 圆弧行里 X 值与下一个数值粘连（漏读 Y 地址）时，按两位小数拆回 Y：
+  //   C03 X78.8790.53R-120.00 → G03 X78.87 Y90.53 R-120.00
+  //   G03X-88.961-99.67R2.50  → G03 X-88.96 Y-99.67 R2.50
+  text = text.replace(/(G0?[23](?!\d)[^\n]*?X[+-]?\d+\.\d{2})1([+-]\d+\.\d+)(?=\s*R)/g, (_match, head: string, y: string) => {
+    corrections++;
+    return head + ' Y' + y;
+  });
+  text = text.replace(/(G0?[23](?!\d)[^\n]*?X[+-]?\d+\.\d{2})(\d{2,}\.\d+)(?=\s*R)/g, (_match, head: string, y: string) => {
+    corrections++;
+    return head + ' Y' + y;
+  });
+  // X 地址被读成 %（如 G01%-105.50 → G01 X-105.50）。注释已在 splitComments 中剥离，
+  // 这里只处理代码部分；行尾 % 在此前已被去掉。
+  text = text.replace(/%\s*(?=[+-]?(?:\d|\.\d))/g, () => {
+    corrections++;
+    return 'X';
+  });
+  // 坐标语境里的 V 通常是 Y 的误读（如 X0.V-100.70 → X0. Y-100.70），只改代码部分，不动注释。
+  text = text.replace(/(^|[^A-Z])V(?=\s*[+-]?(?:\d|\.\d))/g, (_match, prefix: string) => {
+    corrections++;
+    return prefix + 'Y';
+  });
   text = text.replace(/\b(G[0-9]{1,2})([6C])([0-9]{2})(?=[A-Z])/g, (_match, prev: string, _bad: string, digits: string) => {
     corrections++;
     return prev + 'G' + digits;

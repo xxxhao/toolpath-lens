@@ -131,10 +131,11 @@ flowchart TD
 - `src/ocr/recognizer.ts` 的 `recognizeGcode(source, options)` 通过 `resolveOcrAssetDir()` 把资源目录解析为同源绝对 URL（默认读取 Vite 的 `BASE_URL`，自动兼容 Pages 子路径），以 `createWorker('eng', OEM.LSTM_ONLY, { workerPath, corePath, langPath, gzip: true })` 初始化**单例** Worker；Worker 串行处理识别队列、支持 `AbortSignal` 取消，失败或取消后会销毁并在下次调用时重建；
 - 参数设置为 `PSM.SINGLE_BLOCK`、把 `tessedit_char_whitelist` 限制到 G 代码所需的大写字母、数字与标点（末尾保留空格，避免词粘连），并保留词间空格供后续清洗；`recognizeGcode` 返回 `{ result, enhancedDataUrl, meta }`，其中 `enhancedDataUrl` 仅是本机预览用的 JPEG/PNG data URL，不产生网络请求；
 - `src/ocr/smart.ts` 的 `recognizeGcodeSmart` 是界面调用的入口：先跑 Tesseract；`shouldTryPaddle` 在置信度低于 70%、存在空/无效行（≥12%）或丢弃字符过多时触发增强；`detectTwoColumnLayout(source)` 还会用图像投影检测明显纵向栏缝——即使 Tesseract 置信度尚可，双栏版面也走 PP-OCR 分栏复核，避免两栏被拼进同一行；
-- PP-OCR 路径按输入灰度中位数选模型（中位数 <110 的深色机床屏幕用 PP-OCRv5 English mobile；浅色程序单用 PP-OCRv6 tiny）；先将输入解码到最长边 1800、应用手动旋转、灰度化 + min/max 自动对比度（必要时应用 Tesseract 的显著纠偏角 ≥2.5°），再用 `mergePaddleItemsToLines(items,width,height)` 把文本框聚类为视觉行：`src/ocr/layout.ts` 的 `findBoxColumnBoundaries` 对每个 x 累计覆盖文本框高度，找出贯穿多行的低覆盖栏缝（<5% 最大覆盖、宽度 ≥1.8% 图宽），按文本框左边缘分到各栏，逐栏按行聚类并按 x 拼接，**先左栏从上到下再接右栏从上到下**；`filterProgramLines` 过滤标题栏/中文状态/混合百分比 UI 行；最后用 `scoreOcrResult` 对比 Tesseract 与 PP-OCR 清洗结果，选质量更高者（PP-OCR 失败或质量不占优时保留 Tesseract 结果）。PP-OCR 资产并发懒加载并缓存 Service 实例，不用 WebGPU，固定 WASM；
+- PP-OCR 路径按输入灰度中位数选模型（中位数 <110 的深色机床屏幕用 PP-OCRv5 English mobile；浅色程序单用 PP-OCRv6 tiny）；先将输入解码到最长边 1800、应用手动旋转、灰度化 + min/max 自动对比度（必要时应用 Tesseract 的显著纠偏角 ≥2.5°），再用 `mergePaddleItemsToLines(items,width,height)` 把文本框聚类为视觉行：`src/ocr/layout.ts` 的 `findBoxColumnBoundaries` 对每个 x 累计覆盖文本框高度，找出贯穿多行的低覆盖栏缝（低于最大覆盖 12%、宽度 ≥1.8% 图宽，可容忍个别长注释伸入），按文本框左边缘分到各栏；逐栏按纵向重叠 ≥65%（分母取行内中位高度，避免小标点把 minH 拉低导致串行）聚类并按 x 拼接，**先左栏从上到下再接右栏从上到下**；`filterProgramLines` 过滤标题栏/中文状态/混合百分比 UI 行；最后用 `scoreOcrResult` 对比 Tesseract 与 PP-OCR 清洗结果，选质量更高者（PP-OCR 失败或质量不占优时保留 Tesseract 结果）。PP-OCR 资产并发懒加载并缓存 Service 实例，不用 WebGPU，固定 WASM；
 - `src/ocr/clean.ts` 负责把 OCR 文本还原为可编辑 G 代码：统一全角/异常字符、规范化空白、逐块扫描地址字母与数字、依据上下文修正 `O↔0`、`I/l↔1`、`S↔5`、`B↔8` 等常见混淆，并保护小数点、正负号与括号注释；对 G2/G3 行中无法归属的裸数字按保守规则补回缺失的 I/J 圆心地址（已有地址时不重复插入）；无法可信修复或丢弃字符的行会保留可见问题、给出提示并降低置信度；
-- 针对点阵屏幕的额外清洗：把 `×`/`✕`/`╳` 归一化为 `X`、`￥`/`¥` 为 `Y`；在代码部分修复 `G01` 后紧接被读成 `6/C` 的下一段 G 地址（如 `G01691X → G01G91X`），以及 `G43/G44` 后紧跟被读成 `7/2` 的 Z 地址（如 `G43761.68 → G43Z61.68`）；无 X/Y 的整圆圆弧也会补回被读成裸数字的 I；所有修复计入 `corrections` 并保留警告/丢弃字符提示；
+- 针对点阵屏幕的额外清洗：把 `×`/`✕`/`╳` 归一化为 `X`、`￥`/`¥` 为 `Y`；在代码部分修复 `G01` 后紧接被读成 `6/C` 的下一段 G 地址（如 `G01691X → G01G91X`），以及 `G43/G44` 后紧跟被读成 `7/2` 的 Z 地址（如 `G43761.68 → G43Z61.68`）；无 X/Y 的整圆圆弧也会补回被读成裸数字的 I；代码区还会把被读成 `V` 的 `Y`、被读成 `%` 的 `X` 还原，修复行首 `00x/C0x → G0x` 及 `G02/G03` 中 X 值与下一坐标粘连时补回的 `Y`（括号注释内不修改）；屏幕顶部 EIA / 倍率栏会被过滤；所有修复计入 `corrections` 并保留警告/丢弃字符提示；
 - `cleanOcrLine(rawLine, tesseractConfidence)` 返回清理后的代码行、校正数量、原始文本与行置信度；`convertOcrText(rawText, tesseractLines)` 汇总成 `OcrResult`（`rawText`、`code`、行列表、加权置信度、`removedChars`、`corrections`、`warnings`、耗时）；
+- 选图后先由 `ImagePreviewConfirm` 全屏放大确认：双指捏合、鼠标滚轮、+/− 与适应按钮缩放，拖动查看细节，可重新选择；点确认后才进入 `ImageCropper` 手动截取，避免一点就选；
 - `OcrScreen` 展示原图/增强预览、进度、整体置信度与清洗计数、本地引擎标签（Tesseract 或 PP-OCR 屏幕文字增强）、校对提醒、可编辑的 G 代码，并可展开查看本次 OCR 的原始输出；**导入操作必须由用户确认**，不会自动覆盖已有程序。
 
 ### 5.4 从识别到刀路
@@ -193,9 +194,9 @@ flowchart TD
 
 ## 9. 测试与持续集成
 
-- **单元测试（Vitest，153 项）**：`tests/core/` 覆盖方言、直线/圆弧/整圆/螺旋、公英制、固定循环、子程序、偏置与诊断；`tests/ocr/` 覆盖文本清洗、图像预处理、手动裁剪、PP-OCR 行合并与双栏检测、图像栏缝检测及结果质量阈值。运行 `npm run test:run`；
+- **单元测试（Vitest，160 项）**：`tests/core/` 覆盖方言、直线/圆弧/整圆/螺旋、公英制、固定循环、子程序、偏置与诊断；`tests/ocr/` 覆盖文本清洗（含 Y→V、X→%、圆弧坐标粘连等修复）、图像预处理、手动裁剪、PP-OCR 行合并（含小标点防串行）、双栏检测（含长注释伸入栏缝）及结果质量阈值。运行 `npm run test:run`；
 - **类型检查**：`npm run typecheck`（`tsc --noEmit`）；
-- **E2E 冒烟**：`npm run e2e` 自动构建生产包并验证桌面/手机界面、回放速度条（0.25×–200×）、四种方言、OCR（含双栏程序先左后右拼接）、导入导出与离线 PWA；脚本位于 `scripts/e2e-smoke.mjs`；
+- **E2E 冒烟**：`npm run e2e` 自动构建生产包并验证桌面/手机界面、回放速度条（0.25×–200×）、四种方言、选图后放大确认预览（按钮/滚轮缩放、确认前不裁剪）、OCR（含双栏程序先左后右拼接）、导入导出与离线 PWA；脚本位于 `scripts/e2e-smoke.mjs`；
 - **持续集成与部署**：CI 与 Pages 的 Actions 工作流定义保存在本地 `ci-workflows` 分支，需由具备 GitHub `workflow` 权限的账号补充到 `.github/workflows/` 后启用；当前在线站点由 `gh-pages` 分支的静态构建发布。
 
 ## 10. 已知限制与威胁模型
