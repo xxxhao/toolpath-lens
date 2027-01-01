@@ -1,0 +1,1 @@
+if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/toolpath-lens/sw.js', { scope: '/toolpath-lens/' })})}
