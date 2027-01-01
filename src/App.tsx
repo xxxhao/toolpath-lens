@@ -23,6 +23,7 @@ import type { SimulationResult, WorkOffsetMap } from './core/types';
 import { machineUiName } from './lib/machines';
 import CodeEditor, { type CodeEditorHandle } from './components/CodeEditor';
 import FilesScreen from './components/FilesScreen';
+import InstallSheet from './components/InstallSheet';
 import OcrScreen from './components/OcrScreen';
 import PathScreen from './components/PathScreen';
 import SettingsSheet from './components/SettingsSheet';
@@ -71,6 +72,17 @@ const NAV_ITEMS: Array<{ id: Tab; label: string; icon: typeof Code2 }> = [
 ];
 
 const asset = (path: string) => `${import.meta.env.BASE_URL}${path.replace(/^\/+/, '')}`;
+
+function installLink(): string {
+  try {
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.hash = '';
+    return url.toString();
+  } catch {
+    return window.location.href;
+  }
+}
 
 function initialTab(): Tab {
   try {
@@ -140,6 +152,7 @@ export default function App() {
   const [activeId, setActiveId] = useState<string | null>(boot.activeId);
   const [tab, setTab] = useState<Tab>(initialTab);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [installSheetOpen, setInstallSheetOpen] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
@@ -222,6 +235,8 @@ export default function App() {
     const onInstalled = () => {
       setDeferredPrompt(null);
       setStandalone(true);
+      setInstallSheetOpen(false);
+      showToast('已安装到主屏，可从主屏幕直接启动', 'ok');
     };
     const media = window.matchMedia('(display-mode: standalone)');
     const onMedia = (e: MediaQueryListEvent) => setStandalone(e.matches);
@@ -239,7 +254,7 @@ export default function App() {
       window.removeEventListener('offline', onOffline);
       media.removeEventListener?.('change', onMedia);
     };
-  }, []);
+  }, [showToast]);
 
   const updateActive = useCallback((patch: Partial<ProgramDoc>) => {
     if (!activeDocId) return;
@@ -380,9 +395,15 @@ export default function App() {
       await deferredPrompt.prompt();
       const choice = await deferredPrompt.userChoice;
       setDeferredPrompt(null);
-      if (choice.outcome === 'accepted') showToast('已接受安装，请查看主屏幕', 'ok');
+      if (choice.outcome === 'accepted') {
+        setInstallSheetOpen(false);
+        showToast('已接受安装，请查看主屏幕', 'ok');
+      } else {
+        showToast('已取消安装，可按步骤手动添加到主屏幕', 'info');
+      }
     } catch {
-      showToast('无法调起安装，请使用浏览器菜单添加到主屏幕', 'warn');
+      setDeferredPrompt(null);
+      showToast('无法调起安装，请按步骤手动添加到主屏幕', 'warn');
     }
   };
 
@@ -436,6 +457,19 @@ export default function App() {
                 <small>{activeDoc.machine === 'auto' ? '自动识别' : '手动选择'}</small>
               </span>
               <ChevronDown size={14} />
+            </button>
+          )}
+          {!standalone && (
+            <button
+              type="button"
+              className="install-pill"
+              onClick={() => setInstallSheetOpen(true)}
+              aria-label="安装刀路速览 App"
+              title="安装到手机"
+            >
+              <Download size={14} />
+              <span className="install-pill-short">安装</span>
+              <span className="install-pill-full">安装 App</span>
             </button>
           )}
           <span className={`offline-pill ${online ? '' : 'is-offline'}`} title="OCR、解析与数据都在本机运行">
@@ -529,7 +563,7 @@ export default function App() {
           activeId={activeId}
           canInstall={Boolean(deferredPrompt)}
           isStandalone={standalone}
-          onInstall={handleInstall}
+          onInstall={() => setInstallSheetOpen(true)}
           onOpenProgram={handleOpenProgram}
           onDeleteProgram={(id) => setConfirmDeleteId(id)}
           onExportProgram={handleExportProgram}
@@ -585,6 +619,18 @@ export default function App() {
 
       {settingsOpen && activeDoc && simulation
         ? <SettingsSheet open={settingsOpen} doc={activeDoc} result={simulation} onClose={() => setSettingsOpen(false)} onChange={handleSettingsChange} />
+        : null}
+      {installSheetOpen && !standalone
+        ? (
+          <InstallSheet
+            canInstall={Boolean(deferredPrompt)}
+            standalone={standalone}
+            installUrl={installLink()}
+            onClose={() => setInstallSheetOpen(false)}
+            onInstall={handleInstall}
+            onNotify={showToast}
+          />
+        )
         : null}
       {confirmDoc
         ? <ConfirmDialog doc={confirmDoc} onCancel={() => setConfirmDeleteId(null)} onConfirm={handleConfirmDelete} />

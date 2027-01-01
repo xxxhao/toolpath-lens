@@ -61,8 +61,6 @@ export default function FilesScreen({
     () => programs.map((doc) => ({ doc, detection: detectDialect(doc.code) })),
     [programs],
   );
-  const isiOS = typeof navigator !== 'undefined' && /iPad|iPhone|iPod/.test(navigator.userAgent);
-
   return (
     <section className="screen screen-files" aria-label="程序文件库">
       <div className="files-wrap">
@@ -175,17 +173,15 @@ export default function FilesScreen({
             <h3>{isStandalone ? '已作为独立应用运行' : '安装到手机主屏'}</h3>
             <p>
               {isStandalone
-                ? '当前已是全屏模式，离线缓存可用。'
+                ? '当前已是独立应用窗口，离线缓存可用。'
                 : canInstall
-                  ? '安装后全屏启动，断网也能拍照识别与回放刀路。'
-                  : isiOS
-                    ? '在 Safari 点「分享」→「添加到主屏幕」。首次安装需要联网加载页面与 OCR 模型。'
-                    : '在浏览器菜单选择「安装应用」或「添加到主屏幕」。首次安装需要联网加载页面与 OCR 模型。'}
+                  ? '浏览器已支持安装，点一下即可把刀路速览装到主屏，全屏运行并支持离线。'
+                  : '无需 APK：点开安装步骤，在 Chrome / Safari 中添加到主屏幕，离线也能使用。'}
             </p>
           </div>
-          {!isStandalone && canInstall && (
+          {!isStandalone && (
             <button type="button" className="btn btn-secondary btn-small install-btn" onClick={onInstall}>
-              立即安装
+              <Smartphone size={14} /> {canInstall ? '立即安装' : '安装步骤'}
             </button>
           )}
         </section>

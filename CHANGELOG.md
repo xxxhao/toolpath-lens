@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+### Added
+
+- 更醒目的安装入口：顶部新增琥珀色「安装 / 安装 App」按钮，文件页安装卡片始终提供可点击入口；
+- 设备感知的安装指引：Android Chrome、iPhone / iPad Safari、桌面浏览器以及微信 / QQ 等内置浏览器分别给出步骤与提示，支持复制安装链接、浏览器原生一键安装与已安装状态提示；
+- E2E 冒烟覆盖安装入口、Android / iPhone 指引和 `beforeinstallprompt` 一键安装流程。
+
 后续工作请查看 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ## [0.1.0] - 2027-01-01

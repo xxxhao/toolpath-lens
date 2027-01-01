@@ -74,6 +74,7 @@ check(pill0.includes('发那科') && pill0.includes('自动识别'), 'initial sa
 check(await desk.locator('.screen-code').isVisible(), 'code editor visible');
 check(await desk.locator('.screen-path').isVisible(), 'toolpath pane visible beside editor on desktop');
 check((await desk.locator('.diag-panel').innerText()).includes('未发现语法问题'), 'sample program passes checks');
+check(await desk.locator('.install-pill').isVisible(), 'top-bar install entry is visible on desktop');
 const pixels = await desk.locator('.tp-viewer__canvas').first().evaluate((canvas) => {
   const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
   let colored = 0;
@@ -251,6 +252,48 @@ if (offlineOk) {
 }
 await offCtx.setOffline(false);
 await offCtx.close();
+
+
+console.log('\n[8] Install entry and device-specific guide');
+const androidCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'zh-CN', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' });
+const android = await androidCtx.newPage(); watch(android, 'android');
+await android.goto(base, { waitUntil: 'domcontentloaded' });
+await android.waitForSelector('.install-pill', { timeout: 30000 }); await android.waitForTimeout(400);
+check(await android.locator('.install-pill').isVisible(), 'top-bar install button is visible on mobile');
+await android.locator('.install-pill').click();
+await android.locator('.isheet-panel').waitFor({ state: 'visible' });
+const androidGuide = await android.locator('.isheet-panel').innerText();
+check(androidGuide.includes('安装到手机') && androidGuide.includes('添加到主屏幕'), 'Android guide explains Add to Home screen');
+check(androidGuide.includes('为什么没有 APK 下载'), 'install guide explains PWA versus APK');
+check((await android.locator('#install-url').innerText()).startsWith('http'), 'install guide shows a copyable URL');
+await shot(android, 'mobile-install.png');
+await android.locator('.isheet-close').click(); await android.waitForTimeout(200);
+await android.evaluate(() => {
+  const e = new Event('beforeinstallprompt', { cancelable: true });
+  Object.defineProperties(e, {
+    prompt: { value: async () => { window.__prompted = true; } },
+    userChoice: { value: Promise.resolve({ outcome: 'accepted', platform: 'web' }) },
+  });
+  window.dispatchEvent(e);
+});
+await android.waitForTimeout(200);
+await android.locator('.install-pill').click();
+await android.locator('.isheet-panel').waitFor({ state: 'visible' });
+check((await android.locator('.isheet-panel').innerText()).includes('一键安装到主屏'), 'browser install prompt state shows one-tap install');
+await android.locator('.isheet-install-btn').click();
+await android.locator('.isheet-panel').waitFor({ state: 'hidden', timeout: 5000 });
+check(await android.evaluate(() => window.__prompted === true), 'one-tap install calls the browser install prompt and closes the sheet');
+await androidCtx.close();
+const iphoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'zh-CN', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Mobile/15E148 Safari/604.1' });
+const iphone = await iphoneCtx.newPage(); watch(iphone, 'iphone');
+await iphone.goto(base, { waitUntil: 'domcontentloaded' });
+await iphone.waitForSelector('.install-pill', { timeout: 30000 }); await iphone.waitForTimeout(300);
+await iphone.locator('.install-pill').click();
+await iphone.locator('.isheet-panel').waitFor({ state: 'visible' });
+const iosGuide = await iphone.locator('.isheet-panel').innerText();
+check(iosGuide.includes('Safari') && iosGuide.includes('分享') && iosGuide.includes('添加到主屏幕'), 'iPhone guide explains Safari Share > Add to Home Screen');
+await iphoneCtx.close();
+
 
 check(consoleErrors.length === 0, 'no page or console errors (' + consoleErrors.length + ')');
 if (consoleErrors.length) console.log(consoleErrors.slice(0, 10).join('\n'));
