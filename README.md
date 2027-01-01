@@ -16,15 +16,15 @@
 
 车间里经常只拿到一段程序、一张屏幕照片或同事发来的 `.nc` 文件，却要回到电脑前才能看刀路、查语法。刀路速览把这条路径缩短到一部手机：**拍下程序段或直接编辑 → 本机识别与校对 → 生成刀路并分段回放 → 保存到本地文件库**。识别和刀路计算都在浏览器内完成，不调用云端 AI，也不上传程序或照片。
 
-## 功能一览（0.1.0）
+## 功能一览（0.2.0）
 
 | 模块 | 能力 |
 | --- | --- |
 | 离线 PWA | 可安装到主屏幕；应用壳、字体、图标和本地 OCR 运行库由 Service Worker 预缓存，首次安装后断网也能使用 |
 | 安装入口 | 顶部琥珀色「安装」按钮 + 文件页安装卡片；按 Android、iPhone / iPad、桌面和微信 / QQ 内置浏览器给出逐步指引，支持时直接调起浏览器原生安装；浏览器安装无需 APK 或应用商店 |
-| Android APK | 原生 WebView 离线壳，内置页面、字体、图标、示例图、OCR worker/WASM 与英文模型；支持系统相册/拍照选择、文件导入与导出到 `下载/ToolpathLens`；从 GitHub Releases 直接下载安装（Android 10+） |
+| Android APK | 原生 WebView 离线壳，内置页面、字体、图标、示例图、OCR worker/WASM 与英文模型；支持系统相册/拍照选择、手动截取识别区域、文件导入与导出到 `下载/ToolpathLens`；从 GitHub Releases 直接下载安装（Android 10+） |
 | 程序编辑器 | 面向触屏的代码编辑器：行号、G 代码语法高亮、示例程序、粘贴/文件导入、导出与本地文件库 |
-| 本地 OCR | 调用 Tesseract.js（WebAssembly）在本机识别程序单和屏幕照片；小图智能放大、自动灰度、对比度拉伸、纠偏、自适应二值化与反相选项；清洗常见 OCR 字符混淆并标记低置信度行；**结果先进入校对区，不会未经确认直接替换程序** |
+| 本地 OCR | 调用 Tesseract.js（WebAssembly）在本机识别程序单和屏幕照片；相册、拍照或示例选图后可**手动框选/裁剪**识别区域（拖动四角、边缘或框内移动，支持整张识别与再次截取）；小图智能放大、自动灰度、对比度拉伸、纠偏、自适应二值化与反相选项；清洗常见 OCR 字符混淆并标记低置信度行；**结果先进入校对区，不会未经确认直接替换程序** |
 | 机床方言 | 发那科 Fanuc、马扎克 Mazak（EIA/ISO）、大隈 Okuma OSP、兄弟 Brother 的常用铣削 G 代码子集；支持自动识别并显示判断依据 |
 | 刀路模拟 | 解析定位/直线/圆弧插补、平面选择、公英制、绝对/增量、工件坐标系、常见钻孔/攻丝循环与同一文件内的 O 字子程序；输出逐段刀路与行程/时长统计 |
 | 可视化与回放 | 3D 轨道视角与 XY / XZ / YZ 正交视图；快速移动、切削、圆弧和固定循环分层显示；播放/暂停、倍率调整、拖动时间轴、刀具位置与行号联动 |
@@ -39,10 +39,11 @@
 <p align="center">
   <img src="docs/screenshots/mobile-editor.png" alt="手机程序编辑器" width="200" />
   <img src="docs/screenshots/mobile-toolpath.png" alt="手机 3D 刀路回放" width="200" />
+  <img src="docs/screenshots/mobile-crop.png" alt="识图页手动截取识别区域" width="200" />
   <img src="docs/screenshots/mobile-ocr.png" alt="本地 OCR 识别结果校对" width="200" />
   <img src="docs/screenshots/mobile-install.png" alt="手机安装指引：添加到主屏幕（也可从 Releases 下载 Android APK）" width="200" />
 </p>
-<p align="center"><sub>真实渲染截图：桌面工作台 · 程序编辑 · 刀路回放 · 本地 OCR 校对 · 安装到主屏幕指引（使用内置示例）</sub></p>
+<p align="center"><sub>真实渲染截图：桌面工作台 · 程序编辑 · 刀路回放 · 手动截取 · 本地 OCR 校对 · 安装到主屏幕指引（使用内置示例）</sub></p>
 
 > 示例说明：对内置程序单示例，本机 OCR 约 1 秒输出 21 行完整程序（本机实测置信度 77%，两条低置信度提示的文字实际正确）。重建该示例图可运行 `python scripts/make_sample_image.py`（需要 Pillow 和本机等宽粗体字体）。真实手机拍摄受光照、反光、字体和抖动影响，必须按界面提示校对后再使用。
 
@@ -88,12 +89,12 @@ npm run preview
 
 不想走“浏览器添加到主屏幕”？可以直接下载安装 APK：
 
-- **下载**：[toolpath-lens-v0.1.0-android.apk](https://github.com/xxxhao/toolpath-lens/releases/download/v0.1.0/toolpath-lens-v0.1.0-android.apk)（约 8.1 MB，要求 **Android 10 / API 29 及以上**）
-- **校验**：SHA-256 `13135E9C707A9D2A26D30B1832B593B446E0EBC4166F8C4D56864A22BC2B4459`；包名 `io.github.xxxhao.toolpathlens`，版本 0.1.0，APK v2 签名。
+- **下载**：[toolpath-lens-v0.2.0-android.apk](https://github.com/xxxhao/toolpath-lens/releases/download/v0.2.0/toolpath-lens-v0.2.0-android.apk)（8,503,703 字节，约 8.1 MB，要求 **Android 10 / API 29 及以上**）
+- **校验**：SHA-256 `45C7A67C96FEADFFA05A59AF657AA2287D5B2779D9DBB85870EFEDF944E9716A`；包名 `io.github.xxxhao.toolpathlens`，版本 0.2.0（versionCode 2），APK v2 签名。
 - **安装**：把 APK 下载到手机 → 用文件管理器打开 → 如系统提示“未知来源 / 安装未知应用”，允许当前文件管理器或浏览器安装 → 确认安装。首次打开即可完全离线使用（页面、字体、OCR worker/WASM 与英文模型都已打包）。
-- **功能**：系统相册选择、拍照、文件导入、程序库、本地 OCR、刀路模拟与回放；点“导出”会保存 `.nc` 到 `下载/ToolpathLens/`。
+- **功能**：系统相册选择、拍照、选图后手动截取识别区域、文件导入、程序库、本地 OCR、刀路模拟与回放；点“导出”会保存 `.nc` 到 `下载/ToolpathLens/`。
 - **源码与构建**：Android WebView 壳位于 `android/`，构建说明见 [android/README.md](android/README.md)。
-- **验证说明**：APK 已在本地完成构建、v2 签名、资源结构与包内容校验；也在与 APK 相同的相对 base 资源目录、`.gz → .gz.bin` 映射和 `ToolpathNative` 桥环境下通过相册选择、OCR 与导出验证。由于构建环境没有 Android 设备或模拟器，**尚未在真实 Android 手机上做运行时测试**；如相册、拍照或导出在你的机型上异常，请到 GitHub Issues 反馈机型和 Android 版本。
+- **验证说明**：APK 已完成构建、v2 签名、资源结构与包内容校验，并在 Android 14（API 34）Google Play x86_64 模拟器中通过 ApkStart 实际安装运行，验证了启动、本地 OCR 示例（77% / 21 行）、相册选图后手动拖动截取并重新识别、原生导出 `.nc` 到 `下载/ToolpathLens/`。模拟器未配置摄像头，**拍照识别链路尚未实测**；如相册、拍照、截取或导出在你的机型上异常，请到 GitHub Issues 反馈机型和 Android 版本。
 
 
 ## 使用流程
@@ -101,12 +102,12 @@ npm run preview
 1. **准备程序**：在“程序”页选择内置示例、粘贴程序，或从“文件”页导入 `.nc`、`.txt`、`.cnc`、`.mpf`、`.eia`、`.min`、`.tap`、`.gcode` 等文本文件。
 2. **确认机床方言**：默认自动识别；也可以手动选择发那科 / 马扎克 EIA/ISO / 大隈 OSP / 兄弟机。可在设置中查看判断依据并填写 G54–G59 工件偏置（单位 mm）。
 3. **模拟刀路**：进入“刀路”页查看三维/正交刀路、统计与诊断；拖动或播放回放，点击诊断条目跳回源代码行。
-4. **拍照识别**：在“识图”页拍照或选图；在本机完成增强与 OCR，对照原图、置信度提示和校对提醒逐行检查可编辑的 G 代码，确认无误后再导入。导入后会自动新建程序并切到“刀路”页检查模拟结果。
+4. **拍照识别**：在“识图”页拍照或选图；照片会先进入手动截取弹层，拖动四角、边缘或框内调整选区，只保留程序文字（也可点“识别整张图片”或“整张识别”），确认后在本机完成增强与 OCR。对照原图、置信度提示和校对提醒逐行检查可编辑的 G 代码，确认无误后再导入。导入后会自动新建程序并切到“刀路”页检查模拟结果；需要调整选区时点“重新截取”。
 5. **保存与备份**：程序会存入本地文件库；需要迁移或在电脑上继续编辑时导出文件。
 
 ## 支持的机床与语法范围
 
-> 下表描述 **0.1.0 的覆盖范围**（以 `MACHINE_PROFILES` 与回归测试为准）。刀路速览只实现常用的铣削 EIA/ISO 子集，不是任何控制器手册的完整替代。遇到未实现的 G/M 代码，模拟器会以诊断信息提示，而不是假装计算了它。
+> 下表描述 **0.2.0 的覆盖范围**（以 `MACHINE_PROFILES` 与回归测试为准）。刀路速览只实现常用的铣削 EIA/ISO 子集，不是任何控制器手册的完整替代。遇到未实现的 G/M 代码，模拟器会以诊断信息提示，而不是假装计算了它。
 
 | 机床 / 控制器 | 典型识别线索 | 0.1.0 覆盖要点 |
 | --- | --- | --- |
@@ -183,7 +184,7 @@ npm run preview
 │  ├─ make_sample_image.py   # 重建 OCR 示例程序单
 │  ├─ prepare-android-assets.mjs # 为 APK 准备内置 Web/OCR 资源（相对 base + 关闭 PWA）
 │  └─ e2e-smoke.mjs          # 桌面/手机/OCR/离线 PWA/安装流程冒烟测试
-├─ tests/           # 核心 79 项 + OCR 45 项单元测试
+├─ tests/           # 核心 79 项 + OCR 56 项（共 135 项）单元测试
 ├─ docs/            # 架构、路线图、README 截图（docs/screenshots）
 ├─ .github/         # Issue / PR 模板与仓库治理
 └─ vite.config.ts   # Vite + PWA/Workbox 配置，支持 VITE_BASE
@@ -200,7 +201,7 @@ npm run e2e           # 自动构建生产包，并用本机 Chrome/Edge 跑桌�
 npm run icons         # 重新生成品牌图标（需要本机 Chrome/Edge，或设置 CHROME_PATH）
 ```
 
-`npm run e2e` 需要本机 Chrome、Edge 或 Chromium；不在默认路径时设置 `CHROME_PATH`。脚本生成测试截图到 `test-results/e2e/`。当前自动化覆盖：桌面工作台与画布渲染、手机四页导航、设置与偏置、回放进度、诊断跳转、四种方言示例、导入/导出/删除/持久化、相册按钮调起原生文件选择器、示例拍照本地 OCR、Service Worker 离线重载与离线 OCR、安装入口/Android 与 iPhone 指引以及 `beforeinstallprompt` 一键安装。
+`npm run e2e` 需要本机 Chrome、Edge 或 Chromium；不在默认路径时设置 `CHROME_PATH`。脚本生成测试截图到 `test-results/e2e/`。当前自动化覆盖：桌面工作台与画布渲染、手机四页导航、设置与偏置、回放进度、诊断跳转、四种方言示例、导入/导出/删除/持久化、相册按钮调起原生文件选择器、手动截取弹层拖动/重新截取/取消保留结果、本地 OCR、Service Worker 离线重载与离线裁剪 OCR、安装入口/Android 与 iPhone 指引以及 `beforeinstallprompt` 一键安装。
 
 贡献前请至少保证 `test:run` 与 `build` 通过。
 

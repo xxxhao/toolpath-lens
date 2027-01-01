@@ -4,7 +4,7 @@
 
 - 最低系统：Android 10（API 29）
 - 应用 ID：`io.github.xxxhao.toolpathlens`
-- 版本：0.1.0（versionCode 1）
+- 版本：0.2.0（versionCode 2）
 - 权限：仅 `INTERNET`（WebView 加载本地 `appassets` 及打开外部链接所需，不用于上传数据）
 
 ## 已实现的 WebView 适配
@@ -40,9 +40,9 @@ gradle assembleRelease --no-daemon
 ## 验证状态
 
 - **已验证**：Gradle release 构建成功；APK v2 签名验证通过；`aapt2 dump badging` 确认包名、版本、minSdk 29、targetSdk 34、应用名与启动 Activity；APK 内容包含全部前端与 OCR 资源；解包出的 `eng.traineddata.gz.bin` 为 2,952,873 字节且以 gzip 魔数 `1F 8B` 开头；
-- **已验证（模拟）**：用与 APK 相同的相对 base 资源目录、`.gz → .gz.bin` 映射和注入的 `ToolpathNative` 桥运行无头 Chrome，验证相册文件选择器打开、示例 OCR 77%/21 行、导入刀路与导出桥调用，均无页面错误；
-- **尚未在真实 Android 设备或模拟器上自动测试**：本机没有 Android 设备/模拟器。首次安装后请实际验证「从相册选择」「拍照识别」「导出 .nc」；如遇问题请附机型、Android 版本与操作步骤到 GitHub Issues。
+- **已验证（Android 14 模拟器）**：通过 ApkStart 0.5.0 的 Android 14（API 34）Google Play x86_64 模拟器实际安装运行，验证启动、内置 OCR、相册选图后重新识别、手动截取识别区域与导出 `.nc` 到 `下载/ToolpathLens/`；
+- **尚未验证**：原生相机拍照链路（模拟器未配置摄像头）。首次安装后请实际验证「拍照识别」；如遇问题请附机型、Android 版本与操作步骤到 GitHub Issues。
 
 ## 发布
 
-APK 作为 GitHub Release 附件发布（当前为 `v0.1.0` 的 `toolpath-lens-v0.1.0-android.apk`），不提交到 Git 历史。Android 10+ 用户可允许“安装未知应用”后直接安装。
+APK 作为 GitHub Release 附件发布（当前为 `v0.2.0` 的 `toolpath-lens-v0.2.0-android.apk`），不提交到 Git 历史。Android 10+ 用户可允许“安装未知应用”后直接安装。

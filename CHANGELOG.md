@@ -4,18 +4,23 @@
 
 ## [Unreleased]
 
+暂无。
+
+## [0.2.0] - 2027-01-01
+
 ### Added
 
+- 识图页手动截取：相册、拍照或示例选图后先进入裁剪弹层，可拖动四角、边缘或框内移动选区，支持重置全图、整张识别、裁剪并识别，以及识别后再次截取；裁剪和 OCR 均在本机完成；
 - 更醒目的安装入口：顶部新增琥珀色「安装 / 安装 App」按钮，文件页安装卡片始终提供可点击入口；
 - 设备感知的安装指引：Android Chrome、iPhone / iPad Safari、桌面浏览器以及微信 / QQ 等内置浏览器分别给出步骤与提示，支持复制安装链接、浏览器原生一键安装与已安装状态提示；
-- E2E 冒烟覆盖安装入口、Android / iPhone 指引和 `beforeinstallprompt` 一键安装流程。
-
+- E2E 冒烟覆盖安装入口、Android / iPhone 指引、`beforeinstallprompt` 一键安装流程，以及手动截取弹层拖动、选区恢复、取消保留结果与离线裁剪识别；
 - Android 离线 APK：原生 WebView 壳内置前端与 OCR 资源、系统相册/拍照文件选择、原生导出到「下载/ToolpathLens」，APK 作为 GitHub Release 附件分发（Android 10+）；
 - `npm run android:assets`、`android/` 工程说明与构建文档；
 
 ### Fixed
 
-- 修复部分手机浏览器中「从相册选择」「相册」无响应：将隐藏输入 + 脚本触发改为覆盖在按钮上的真实文件输入控件，直接由原生文件选择器接管点击。
+- 修复部分手机浏览器中「从相册选择」「相册」无响应：将隐藏输入 + 脚本触发改为覆盖在按钮上的真实文件输入控件，直接由原生文件选择器接管点击；
+- 修复 Android 导出程序时文件名被系统追加 `.txt`（`.nc.txt`）的问题，现在保留 `.nc` 扩展名。
 
 后续工作请查看 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
@@ -40,5 +45,6 @@
 - OCR 对倾斜、反光、低分辨率照片的准确率有限，必须人工校对；
 - 首次加载需要联网下载 PWA 与 OCR 资源，之后可离线使用。
 
-[Unreleased]: https://github.com/xxxhao/toolpath-lens/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/xxxhao/toolpath-lens/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/xxxhao/toolpath-lens/releases/tag/v0.2.0
 [0.1.0]: https://github.com/xxxhao/toolpath-lens/releases/tag/v0.1.0

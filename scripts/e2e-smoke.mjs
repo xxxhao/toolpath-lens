@@ -195,6 +195,22 @@ const galleryChooser = await galleryChooserPromise;
 check(Boolean(galleryChooser), 'gallery button opens the native file picker');
 if (galleryChooser) await galleryChooser.setFiles(sampleImage);
 else await page.locator('.ocr-sample-btn').click();
+await page.locator('.crop-panel').waitFor({ state: 'visible', timeout: 30000 });
+check((await page.locator('#crop-title').innerText()).includes('手动截取'), 'picked photo opens the manual crop editor');
+const cropBefore = await page.locator('.crop-size strong').innerText();
+const seBox = await page.locator('.crop-handle-se').boundingBox();
+if (seBox) {
+  await page.mouse.move(seBox.x + seBox.width / 2, seBox.y + seBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(seBox.x + seBox.width / 2 - 24, seBox.y + seBox.height / 2 - 30, { steps: 5 });
+  await page.mouse.up();
+}
+await page.waitForTimeout(180);
+const cropAfter = await page.locator('.crop-size strong').innerText();
+check(cropAfter !== cropBefore, 'dragging a crop handle changes the selection (' + cropBefore + ' -> ' + cropAfter + ')');
+await shot(page, 'mobile-crop-editor.png');
+await page.locator('.crop-confirm').click();
+await page.locator('.crop-panel').waitFor({ state: 'hidden', timeout: 15000 });
 await page.locator('.ocr-result-card, .ocr-error-card').first().waitFor({ state: 'visible', timeout: 240000 });
 const ocrFailed = (await page.locator('.ocr-error-card').count()) > 0;
 if (ocrFailed) {
@@ -210,6 +226,13 @@ if (ocrFailed) {
   check(ocrCode.includes('M30') && ocrCode.includes('G'), 'OCR output contains recognizable program structure');
   await page.locator('.ocr-result-card').scrollIntoViewIfNeeded(); await page.waitForTimeout(250);
   await shot(page, 'mobile-ocr-result.png');
+  check((await page.locator('.ocr-crop-toggle').innerText()).includes('重新截取'), 'cropped photo shows a re-crop entry');
+  await page.locator('.ocr-crop-toggle').click();
+  await page.locator('.crop-panel').waitFor({ state: 'visible', timeout: 15000 });
+  check((await page.locator('.crop-size strong').innerText()) === cropAfter, 'reopening the crop editor restores the last selection');
+  await page.locator('.crop-close').click();
+  await page.locator('.crop-panel').waitFor({ state: 'hidden', timeout: 10000 });
+  check(await page.locator('.ocr-result-card').isVisible(), 'cancelling re-crop keeps the existing OCR result');
   await page.locator('.ocr-apply-btn').click(); await page.waitForTimeout(700);
   check(await page.locator('.screen-path').isVisible(), 'OCR apply opens toolpath preview');
   const ocrDoc = await page.locator('.doc-title-input').inputValue();
@@ -244,6 +267,9 @@ if (offlineOk) {
   check(Boolean(offlinePill && offlinePill.trim().length > 0) && await off.locator('.offline-pill').isVisible(), 'local offline status indicator is shown');
   await off.locator('.bottom-nav button[aria-label="识图"]').click(); await off.waitForTimeout(350);
   await off.locator('.ocr-sample-btn').click();
+  await off.locator('.crop-panel').waitFor({ state: 'visible', timeout: 30000 });
+  check((await off.locator('#crop-title').innerText()).includes('手动截取'), 'sample photo opens the manual crop editor offline');
+  await off.locator('.crop-confirm').click();
   await off.locator('.ocr-result-card, .ocr-error-card').first().waitFor({ state: 'visible', timeout: 240000 });
   const offlineOcrError = (await off.locator('.ocr-error-card').count()) > 0;
   check(!offlineOcrError, 'OCR runs offline from cached local assets');

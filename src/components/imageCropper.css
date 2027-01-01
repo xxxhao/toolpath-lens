@@ -1,0 +1,284 @@
+/* 手动截取识别区域的弹层编辑器 */
+.crop-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: rgba(2, 8, 13, 0.82);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.crop-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(940px, 100%);
+  height: min(92dvh, 840px);
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid rgba(118, 154, 181, 0.2);
+  background:
+    radial-gradient(640px 300px at 90% 0%, rgba(63, 226, 197, 0.08), transparent 60%),
+    linear-gradient(170deg, #102130 0%, #0a1620 55%, #07111a 100%);
+  box-shadow: 0 26px 72px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.crop-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 14px 0;
+}
+.crop-head > div { min-width: 0; }
+.crop-head .eyebrow { color: #6e879b; }
+.crop-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 1px 0 0;
+  color: #eff7fb;
+  font-size: 19px;
+  font-weight: 770;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
+.crop-head h2 svg { flex: none; color: #65ecd6; }
+.crop-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(118, 154, 181, 0.18);
+  background: rgba(8, 16, 24, 0.55);
+  color: #c1d4e2;
+  transition: border-color 0.18s ease, color 0.18s ease;
+}
+.crop-close:hover { color: #fff; border-color: rgba(126, 175, 203, 0.4); }
+.crop-close:disabled { opacity: 0.4; }
+.crop-hint {
+  margin: 6px 14px 10px;
+  color: #91a8ba;
+  font-size: 11px;
+  line-height: 1.65;
+}
+.crop-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 150px;
+  margin: 0 10px;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid rgba(118, 154, 181, 0.12);
+  background-color: #050d14;
+  background-image:
+    radial-gradient(circle at 50% 42%, rgba(42, 74, 96, 0.22), transparent 62%),
+    linear-gradient(rgba(118, 154, 181, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(118, 154, 181, 0.035) 1px, transparent 1px);
+  background-size: 100% 100%, 22px 22px, 22px 22px;
+  touch-action: none;
+}
+.crop-image-layer {
+  position: absolute;
+  overflow: visible;
+}
+.crop-source-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  object-fit: fill;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+.crop-box {
+  position: absolute;
+  z-index: 2;
+  border: 1.5px solid rgba(112, 240, 218, 0.96);
+  border-radius: 2px;
+  box-shadow: 0 0 0 9999px rgba(2, 8, 13, 0.64), 0 0 0 1px rgba(4, 18, 22, 0.5), 0 0 18px rgba(63, 226, 197, 0.18);
+  cursor: move;
+  touch-action: none;
+  outline: none;
+}
+.crop-box.is-dragging { border-color: #c5fff6; box-shadow: 0 0 0 9999px rgba(2, 8, 13, 0.7), 0 0 0 1px rgba(4, 18, 22, 0.5), 0 0 22px rgba(63, 226, 197, 0.3); }
+.crop-box:focus-visible { outline: 2px solid #b8fff5; outline-offset: 3px; }
+.crop-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.22) 1px, transparent 1px);
+  background-size: 33.3333% 100%, 100% 33.3333%;
+  background-position: -1px 0, 0 -1px;
+  opacity: 0.62;
+}
+.crop-handle {
+  position: absolute;
+  z-index: 4;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.crop-handle::after {
+  content: '';
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.crop-corner { width: 34px; height: 34px; }
+.crop-corner::after {
+  left: 50%;
+  top: 50%;
+  width: 19px;
+  height: 19px;
+  transform: translate(-50%, -50%);
+  border: 3px solid #72f1dd;
+  border-radius: 4px;
+  background: rgba(8, 22, 31, 0.55);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35), 0 0 10px rgba(63, 226, 197, 0.25);
+}
+.crop-handle-nw { left: -17px; top: -17px; cursor: nwse-resize; }
+.crop-handle-nw::after { border-right-color: transparent; border-bottom-color: transparent; border-radius: 4px 0 0 0; background: transparent; }
+.crop-handle-ne { right: -17px; top: -17px; cursor: nesw-resize; }
+.crop-handle-ne::after { border-left-color: transparent; border-bottom-color: transparent; border-radius: 0 4px 0 0; background: transparent; }
+.crop-handle-sw { left: -17px; bottom: -17px; cursor: nesw-resize; }
+.crop-handle-sw::after { border-right-color: transparent; border-top-color: transparent; border-radius: 0 0 0 4px; background: transparent; }
+.crop-handle-se { right: -17px; bottom: -17px; cursor: nwse-resize; }
+.crop-handle-se::after { border-left-color: transparent; border-top-color: transparent; border-radius: 0 0 4px 0; background: transparent; }
+.crop-handle-n, .crop-handle-s { left: 50%; width: 58px; height: 36px; transform: translateX(-50%); cursor: ns-resize; }
+.crop-handle-n { top: -18px; }
+.crop-handle-s { bottom: -18px; }
+.crop-handle-e, .crop-handle-w { top: 50%; width: 36px; height: 58px; transform: translateY(-50%); cursor: ew-resize; }
+.crop-handle-e { right: -18px; }
+.crop-handle-w { left: -18px; }
+.crop-handle-n::after, .crop-handle-s::after {
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 5px;
+  transform: translate(-50%, -50%);
+  border-radius: 99px;
+  background: #72f1dd;
+  box-shadow: 0 0 8px rgba(63, 226, 197, 0.4);
+}
+.crop-handle-e::after, .crop-handle-w::after {
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  border-radius: 99px;
+  background: #72f1dd;
+  box-shadow: 0 0 8px rgba(63, 226, 197, 0.4);
+}
+.crop-busy {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: rgba(4, 12, 18, 0.66);
+  color: #c8e6e2;
+  font-size: 11px;
+  font-weight: 600;
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+.crop-foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px 12px 12px;
+}
+.crop-foot-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.crop-size {
+  flex: none;
+  color: #8da5b7;
+  font-size: 10.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.crop-size strong {
+  color: #dcecf5;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.crop-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #6f879a;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  text-align: right;
+}
+.crop-reset-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 8px;
+  border: 1px solid rgba(118, 154, 181, 0.16);
+  background: rgba(8, 16, 24, 0.5);
+  color: #a9c1d2;
+  font-size: 9.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.crop-reset-link:hover { color: #e7f3fa; border-color: rgba(126, 175, 203, 0.36); }
+.crop-reset-link:disabled { opacity: 0.45; }
+.crop-actions { display: flex; align-items: center; gap: 7px; }
+.crop-actions .btn {
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 13px;
+  font-size: 12.5px;
+  font-weight: 650;
+  gap: 5px;
+  white-space: nowrap;
+}
+.crop-actions .crop-whole-btn { flex: none; color: #b7cbd9; }
+.crop-actions .crop-confirm { flex: 1 1 130px; min-width: 0; }
+
+@media (min-width: 640px) {
+  .crop-backdrop { padding: 20px; }
+  .crop-panel { height: min(88dvh, 820px); }
+  .crop-head { padding: 16px 16px 0; }
+  .crop-head h2 { font-size: 21px; }
+  .crop-hint { margin: 7px 16px 12px; font-size: 11.5px; }
+  .crop-stage { margin: 0 14px; }
+  .crop-foot { padding: 11px 16px 14px; gap: 10px; }
+  .crop-actions .btn { height: 44px; padding: 0 16px; font-size: 13px; }
+  .crop-close { width: 38px; height: 38px; }
+}
+
+@media (max-width: 420px) {
+  .crop-actions .btn { padding: 0 9px; font-size: 12px; }
+  .crop-head h2 { font-size: 18px; }
+  .crop-hint { font-size: 10.5px; }
+}

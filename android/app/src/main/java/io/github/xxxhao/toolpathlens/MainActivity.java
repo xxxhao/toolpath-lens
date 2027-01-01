@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setTextZoom(100);
         settings.setMediaPlaybackRequiresUserGesture(false);
-        settings.setUserAgentString(settings.getUserAgentString() + " ToolpathLensAndroid/0.1.0");
+        settings.setUserAgentString(settings.getUserAgentString() + " ToolpathLensAndroid/0.2.0");
 
         webView.addJavascriptInterface(new NativeBridge(), "ToolpathNative");
         webView.setWebViewClient(new LocalContentClient());
@@ -237,7 +237,8 @@ public class MainActivity extends Activity {
         try {
             ContentValues values = new ContentValues();
             values.put(MediaStore.Downloads.DISPLAY_NAME, safe);
-            values.put(MediaStore.Downloads.MIME_TYPE, "text/plain");
+            // 使用通用二进制 MIME，避免 MediaProvider 按 text/plain 给 .nc 追加 .txt。
+            values.put(MediaStore.Downloads.MIME_TYPE, "application/octet-stream");
             values.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/ToolpathLens");
             values.put(MediaStore.Downloads.IS_PENDING, 1);
             uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);

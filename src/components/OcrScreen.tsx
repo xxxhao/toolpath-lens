@@ -4,6 +4,7 @@ import {
   Camera,
   Check,
   CircleCheck,
+  Crop,
   Eye,
   Images,
   Info,
@@ -16,6 +17,18 @@ import {
 } from 'lucide-react';
 import { isAbortError, recognizeGcode, type RecognizeOptions } from '../ocr/recognizer';
 import type { OcrProgress, OcrResult } from '../ocr/types';
+import {
+  CROP_MAX_SIDE,
+  FULL_CROP,
+  canvasToPreviewUrl,
+  clampCropRect,
+  cropCanvas,
+  decodeCropSource,
+  isFullCrop,
+  type CropRect,
+} from '../ocr/crop';
+import type { ImageSource } from '../ocr/preprocess';
+import ImageCropper from './ImageCropper';
 import './ocrScreen.css';
 
 type Phase = 'idle' | 'recognizing' | 'done' | 'error';
@@ -33,6 +46,15 @@ interface OcrScreenProps {
   onNotify: (message: string, tone?: 'info' | 'ok' | 'warn') => void;
 }
 
+interface CropperState {
+  /** 归一化后的完整原图，用于生成任意选区，也用于再次截取。 */
+  source: HTMLCanvasElement;
+  /** 仅用于截取弹层预览的本地 object URL。 */
+  previewUrl: string;
+  name: string;
+  initialRect: CropRect;
+}
+
 const DEFAULT_ENHANCE: EnhanceState = { deskew: true, threshold: false, invert: 'auto', rotate: 0 };
 const STEPS = ['预处理', '文字识别', '清洗校对'];
 
@@ -48,7 +70,9 @@ function stageIndex(progress: OcrProgress): number {
 
 export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
   const [phase, setPhase] = useState<Phase>('idle');
-  const [file, setFile] = useState<File | null>(null);
+  const [workingCanvas, setWorkingCanvas] = useState<HTMLCanvasElement | null>(null);
+  const [sourceCanvas, setSourceCanvas] = useState<HTMLCanvasElement | null>(null);
+  const [cropRect, setCropRect] = useState<CropRect>(FULL_CROP);
   const [fileName, setFileName] = useState('');
   const [sourceUrl, setSourceUrl] = useState<string | null>(null);
   const [enhancedUrl, setEnhancedUrl] = useState<string | null>(null);
@@ -60,14 +84,22 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
   const [enhance, setEnhance] = useState<EnhanceState>(DEFAULT_ENHANCE);
   const [lastRunKey, setLastRunKey] = useState<string | null>(null);
   const [sampleLoading, setSampleLoading] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [cropBusy, setCropBusy] = useState(false);
+  const [cropper, setCropper] = useState<CropperState | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const runIdRef = useRef(0);
   const sourceUrlRef = useRef<string | null>(null);
+  const cropperRef = useRef<CropperState | null>(null);
+  const cropBusyRef = useRef(false);
+  const decodeSeqRef = useRef(0);
 
   useEffect(() => () => {
     abortRef.current?.abort();
+    decodeSeqRef.current += 1;
     if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current);
+    if (cropperRef.current) URL.revokeObjectURL(cropperRef.current.previewUrl);
   }, []);
 
   const configKey = JSON.stringify(enhance);
@@ -79,7 +111,7 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
     setPreviewEnhanced(false);
   };
 
-  const runRecognition = async (source: Blob, config: EnhanceState) => {
+  const runRecognition = async (source: ImageSource, config: EnhanceState) => {
     runIdRef.current += 1;
     const runId = runIdRef.current;
     abortRef.current?.abort();
@@ -135,25 +167,116 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
       onNotify('图片超过 30 MB，请压缩后再试', 'warn');
       return;
     }
-    if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current);
-    const url = URL.createObjectURL(picked);
-    sourceUrlRef.current = url;
-    setSourceUrl(url);
-    setFile(picked);
-    setFileName(picked.name || '相机照片');
-    setResult(null);
-    setEditedCode('');
-    setEnhancedUrl(null);
-    setLastRunKey(null);
-    setError(null);
-    setPreviewEnhanced(false);
-    await runRecognition(picked, enhance);
+    // 相册、拍照与示例都先进入手动截取；关闭或取消则保留当前已有照片和识别结果。
+    const seq = ++decodeSeqRef.current;
+    setPhotoBusy(true);
+    try {
+      const canvas = await decodeCropSource(picked, CROP_MAX_SIDE);
+      const previewUrl = await canvasToPreviewUrl(canvas);
+      if (seq !== decodeSeqRef.current) {
+        URL.revokeObjectURL(previewUrl);
+        return;
+      }
+      const next: CropperState = {
+        source: canvas,
+        previewUrl,
+        name: picked.name || '相机照片',
+        initialRect: FULL_CROP,
+      };
+      const previous = cropperRef.current;
+      if (previous) window.setTimeout(() => URL.revokeObjectURL(previous.previewUrl), 0);
+      cropperRef.current = next;
+      setCropper(next);
+    } catch {
+      if (seq === decodeSeqRef.current) onNotify('照片读取失败，请换一张清晰的 JPG / PNG 图片重试', 'warn');
+    } finally {
+      if (seq === decodeSeqRef.current) setPhotoBusy(false);
+    }
   };
 
   const onInputChange = (e: ChangeEvent<HTMLInputElement>) => {
     const picked = e.target.files?.[0];
     e.target.value = '';
     if (picked) void handleFile(picked);
+  };
+
+  const closeCropper = () => {
+    const active = cropperRef.current;
+    cropperRef.current = null;
+    setCropper(null);
+    if (active) window.setTimeout(() => URL.revokeObjectURL(active.previewUrl), 0);
+  };
+
+  const cancelCropper = () => {
+    if (cropBusyRef.current) return;
+    decodeSeqRef.current += 1;
+    setPhotoBusy(false);
+    closeCropper();
+  };
+
+  const applyCrop = async (rect: CropRect) => {
+    const active = cropperRef.current;
+    if (!active || cropBusyRef.current) return;
+    cropBusyRef.current = true;
+    setCropBusy(true);
+    let cropperClosed = false;
+    try {
+      const normalized = clampCropRect(rect);
+      const cropped = cropCanvas(active.source, normalized, CROP_MAX_SIDE);
+      const previewUrl = await canvasToPreviewUrl(cropped);
+      if (cropperRef.current !== active) {
+        URL.revokeObjectURL(previewUrl);
+        cropBusyRef.current = false;
+        setCropBusy(false);
+        return;
+      }
+      if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current);
+      sourceUrlRef.current = previewUrl;
+      setSourceUrl(previewUrl);
+      setSourceCanvas(active.source);
+      setWorkingCanvas(cropped);
+      setCropRect(normalized);
+      setFileName(active.name);
+      setResult(null);
+      setEditedCode('');
+      setEnhancedUrl(null);
+      setLastRunKey(null);
+      setError(null);
+      setPreviewEnhanced(false);
+      closeCropper();
+      cropperClosed = true;
+      cropBusyRef.current = false;
+      setCropBusy(false);
+      await runRecognition(cropped, enhance);
+    } catch {
+      cropBusyRef.current = false;
+      setCropBusy(false);
+      onNotify(cropperClosed ? '识别启动失败，请重试' : '裁剪失败，请重试', 'warn');
+    }
+  };
+
+  const openRecrop = async () => {
+    if (!sourceCanvas || !workingCanvas || phase === 'recognizing' || photoBusy) return;
+    setPhotoBusy(true);
+    try {
+      const previewUrl = await canvasToPreviewUrl(sourceCanvas);
+      if (cropperRef.current) {
+        URL.revokeObjectURL(previewUrl);
+        return;
+      }
+      const next: CropperState = {
+        source: sourceCanvas,
+        previewUrl,
+        name: fileName || '程序照片',
+        initialRect: cropRect,
+      };
+      cropperRef.current = next;
+      setCropper(next);
+    } catch {
+      onNotify('无法打开截取编辑器，请重试', 'warn');
+    } finally {
+      setPhotoBusy(false);
+    }
   };
 
   const loadSample = async () => {
@@ -173,7 +296,7 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
   };
 
   const handleRerun = () => {
-    if (file && phase !== 'recognizing') void runRecognition(file, enhance);
+    if (workingCanvas && phase !== 'recognizing') void runRecognition(workingCanvas, enhance);
   };
 
   const cycleInvert = () => {
@@ -199,6 +322,7 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
   const confidenceTone = confidence >= 85 ? 'is-high' : confidence >= 65 ? 'is-mid' : 'is-low';
   const recognizing = phase === 'recognizing';
   const activeStep = stageIndex(progress);
+  const cropped = !isFullCrop(cropRect);
 
   return (
     <section className="screen screen-ocr" aria-label="拍照识别 G 代码">
@@ -228,7 +352,7 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
                   <span className="cap-badge"><ScanLine size={13} /> 识别程序段</span>
                 </div>
                 <h3>拍下程序文字，自动整理成 G 代码</h3>
-                <p>适用于程序单、纸张和机床屏幕。识别、纠偏与清洗全部在手机本地完成，不需要联网调用 AI。</p>
+                <p>拍下或选择照片后可手动框选程序区域，只保留需要的文字；识别、纠偏与清洗全部在手机本地完成。</p>
                 <div className="ocr-capture-actions">
                   <label className="btn btn-primary ocr-shot-btn ocr-file-btn">
                     <Camera size={18} /> 拍照识别
@@ -253,7 +377,7 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
                 <div className="ocr-preview-card">
                   <div className="ocr-preview-stage">
                     {imageSrc && <img className="ocr-preview-img" src={imageSrc} alt="待识别的程序照片" style={imageStyle} draggable={false} />}
-                    <span className="ocr-preview-tag"><i /> {showEnhanced ? '增强预览' : '原图'}</span>
+                    <span className="ocr-preview-tag"><i /> {showEnhanced ? '增强预览' : cropped ? '裁剪图' : '原图'}</span>
                     {showEnhanced && (
                       <button type="button" className="ocr-preview-toggle" onClick={() => setPreviewEnhanced(false)}>
                         <Eye size={13} /> 看原图
@@ -293,12 +417,21 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
                     <button type="button" className="ocr-toggle is-action" onClick={rotate} title="顺时针旋转 90 度">
                       <RotateCw size={13} /> {enhance.rotate ? `已转 ${enhance.rotate}°` : '旋转 90°'}
                     </button>
+                    <button
+                      type="button"
+                      className="ocr-toggle is-action ocr-crop-toggle"
+                      onClick={() => void openRecrop()}
+                      disabled={recognizing || photoBusy || !sourceCanvas}
+                      title="重新框选要识别的图片区域"
+                    >
+                      <Crop size={13} /> {cropped ? '重新截取' : '手动截取'}
+                    </button>
                   </div>
                   {dirty && phase !== 'recognizing' && (
                     <p className="ocr-dirty-note"><Info size={13} /> 增强参数已修改，点“应用设置并重新识别”后生效。</p>
                   )}
                   <div className="ocr-action-row">
-                    <button type="button" className="btn btn-primary btn-small ocr-rerun-btn" onClick={handleRerun} disabled={recognizing || !file}>
+                    <button type="button" className="btn btn-primary btn-small ocr-rerun-btn" onClick={handleRerun} disabled={recognizing || !workingCanvas}>
                       {recognizing ? <RefreshCw size={14} className="spin-icon" /> : <Sparkles size={14} />}
                       {recognizing ? '识别中…' : dirty ? '应用设置并重新识别' : '重新识别'}
                     </button>
@@ -324,7 +457,7 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
                   <h3>这次没有识别成功</h3>
                   <p>{error}</p>
                   <p className="ocr-error-hint">请确认照片为 JPG / PNG 且文字清晰；如果刚更新过应用，请联网刷新一次以缓存本地 OCR 资源。</p>
-                  <button type="button" className="btn btn-secondary btn-small" onClick={handleRerun} disabled={!file || recognizing}>
+                  <button type="button" className="btn btn-secondary btn-small" onClick={handleRerun} disabled={!workingCanvas || recognizing}>
                     <RefreshCw size={14} /> 重试
                   </button>
                 </div>
@@ -358,7 +491,7 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
                 <span className="eyebrow">HOW IT WORKS</span>
                 <h3>从照片到刀路，只要三步</h3>
                 <ol className="ocr-steps-list">
-                  <li><span>1</span><div><strong>拍摄或选图</strong><p>尽量只拍程序文字，保持清晰、方向大致水平。</p></div></li>
+                  <li><span>1</span><div><strong>拍摄或选图，再手动截取</strong><p>拖动选区只保留程序文字；也可以直接识别整张图片。</p></div></li>
                   <li><span>2</span><div><strong>本机增强与识别</strong><p>自动纠偏、对比度增强、Tesseract OCR 与 G 代码混淆修正。</p></div></li>
                   <li><span>3</span><div><strong>校对后导入模拟</strong><p>在可编辑结果中逐行核对，再一键生成刀路与诊断。</p></div></li>
                 </ol>
@@ -433,6 +566,25 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
           </div>
         </div>
       </div>
+
+      {photoBusy && !cropper && (
+        <div className="ocr-photo-busy" role="status" aria-live="polite">
+          <span><RefreshCw size={16} className="spin-icon" /> 正在读取照片…</span>
+        </div>
+      )}
+      {cropper && (
+        <ImageCropper
+          key={cropper.previewUrl}
+          imageUrl={cropper.previewUrl}
+          imageWidth={cropper.source.width}
+          imageHeight={cropper.source.height}
+          initialRect={cropper.initialRect}
+          fileName={cropper.name}
+          busy={cropBusy}
+          onCancel={cancelCropper}
+          onConfirm={(rect) => void applyCrop(rect)}
+        />
+      )}
     </section>
   );
 }

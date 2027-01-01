@@ -77,12 +77,18 @@
 .ocr-toggle.is-on > i { background: #5ce8d2; box-shadow: 0 0 7px rgba(63, 226, 197, 0.55); }
 .ocr-toggle.is-action { gap: 4px; color: #c2d4e2; border-style: dashed; }
 .ocr-toggle:hover { border-color: rgba(124, 164, 192, 0.3); color: #e3eef5; }
+.ocr-toggle:disabled { opacity: 0.45; cursor: not-allowed; }
+.ocr-crop-toggle { color: #9fe2d6; border-color: rgba(63, 226, 197, 0.22); }
+.ocr-crop-toggle:not(:disabled):hover { border-color: rgba(63, 226, 197, 0.42); color: #c3fff4; }
 .ocr-dirty-note { display: flex; align-items: flex-start; gap: 5px; margin: 0; padding: 7px 8px; border-radius: 10px; border: 1px solid rgba(255, 180, 84, 0.12); background: rgba(255, 180, 84, 0.055); color: #ffca7d; font-size: 9.5px; font-weight: 550; line-height: 1.55; }
 .ocr-dirty-note svg { flex: none; margin-top: 1px; }
 .ocr-action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ocr-action-row .btn { height: 38px; padding: 0 11px; border-radius: 12px; font-size: 11px; gap: 5px; }
 .ocr-rerun-btn { flex: 1 1 140px; min-width: 0; font-weight: 650; }
 .spin-icon { animation: spin 0.9s linear infinite; }
+
+.ocr-photo-busy { position: fixed; inset: 0; z-index: 180; display: flex; align-items: center; justify-content: center; background: rgba(3, 8, 12, 0.58); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.ocr-photo-busy > span { display: inline-flex; align-items: center; gap: 8px; padding: 12px 16px; border-radius: 14px; border: 1px solid rgba(63, 226, 197, 0.2); background: #0c1a25; color: #cfe8e4; font-size: 12px; font-weight: 600; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.4); }
 
 .ocr-status-card { display: flex; flex-direction: column; gap: 11px; padding: 14px 13px 13px; border-radius: 22px; border: 1px solid rgba(118, 154, 181, 0.13); background: linear-gradient(165deg, rgba(16, 31, 43, 0.94), rgba(9, 18, 27, 0.96)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03); }
 .ocr-status-top { display: flex; align-items: center; gap: 9px; min-width: 0; }
