@@ -6,6 +6,18 @@
 
 暂无。
 
+## [0.4.0] - 2027-01-01
+
+### Added
+
+- 刀路回放新增直观的**速度调节条**：0.25× / 0.5× / 1×（实时）/ 2× / 5× / 10× / 20× / 60× / 200×，支持 −/+ 按钮与滑块，默认 5×；播放中实时生效，便于慢速或快速观察加工过程；
+- 本地 OCR 支持**多栏版面**：PP-OCR 文本框按纵向覆盖检测栏间空隙，先输出左栏全部行再输出右栏全部行，把双栏程序重新接成完整程序；检测到图像存在明显纵向栏缝时，即使 Tesseract 置信度尚可也会触发 PP-OCR 分栏复核；
+- E2E 覆盖速度条按钮/滑块，以及合成双栏程序单（21 行按左栏→右栏正确排序）。
+
+### Fixed
+
+- 修复双栏机床屏幕/程序单中右栏不识别、或左右两栏同一水平行被拼进同一 G 代码行的问题（`mergePaddleItemsToLines` 现按栏分组、栏内按行合并）；
+
 ## [0.3.0] - 2027-01-01
 
 ### Added
@@ -60,7 +72,8 @@
 - OCR 对倾斜、反光、低分辨率照片的准确率有限，必须人工校对；
 - 首次加载需要联网下载 PWA 与 OCR 资源，之后可离线使用。
 
-[Unreleased]: https://github.com/xxxhao/toolpath-lens/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/xxxhao/toolpath-lens/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/xxxhao/toolpath-lens/releases/tag/v0.4.0
 [0.3.0]: https://github.com/xxxhao/toolpath-lens/releases/tag/v0.3.0
 [0.2.0]: https://github.com/xxxhao/toolpath-lens/releases/tag/v0.2.0
 [0.1.0]: https://github.com/xxxhao/toolpath-lens/releases/tag/v0.1.0

@@ -4,7 +4,7 @@
  * 最后按行覆盖度与清洗置信度选择更好的结果。全程本机运行。
  */
 import { isAbortError, recognizeGcode, type RecognizeGcodeResult, type RecognizeOptions } from './recognizer';
-import { recognizeWithPaddle, type PaddleModelKey } from './paddle';
+import { detectTwoColumnLayout, recognizeWithPaddle, type PaddleModelKey } from './paddle';
 import { scoreOcrResult, shouldTryPaddle } from './quality';
 import type { ImageSource } from './preprocess';
 
@@ -50,7 +50,13 @@ export async function recognizeGcodeSmart(
     engine: 'tesseract',
     tessConfidence: tesseract.result.confidence,
   };
-  if (!shouldTryPaddle(tesseract.result)) return base;
+  let needsRescue = shouldTryPaddle(tesseract.result);
+  if (!needsRescue) {
+    // Tesseract 置信度尚可也可能把双栏屏幕/程序单的左右两列拼进同一行；版面检测到栏间空白时仍走分栏复核。
+    needsRescue = await detectTwoColumnLayout(source);
+    throwIfAborted(options.signal);
+  }
+  if (!needsRescue) return base;
 
   try {
     const paddle = await recognizeWithPaddle(source, {

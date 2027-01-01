@@ -26,7 +26,8 @@ interface PathScreenProps {
   onGoToCode: () => void;
 }
 
-const SPEEDS = [1, 5, 20, 60, 200];
+const SPEEDS = [0.25, 0.5, 1, 2, 5, 10, 20, 60, 200];
+const DEFAULT_SPEED_INDEX = 4;
 const VIEWS: Array<{ id: ViewMode; label: string }> = [
   { id: '3d', label: '3D' },
   { id: 'xy', label: 'XY' },
@@ -134,12 +135,15 @@ export default function PathScreen({ result, docName, onJumpToLine, onGoToCode }
   const [showGrid, setShowGrid] = useState(true);
   const [fitSignal, setFitSignal] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [speedIndex, setSpeedIndex] = useState(2);
+  const [speedIndex, setSpeedIndex] = useState(DEFAULT_SPEED_INDEX);
   const [playhead, setPlayhead] = useState(0);
   const playheadRef = useRef(0);
 
   const { cumulative, total } = useMemo(() => buildPlaybackCumulative(moves), [moves]);
   const speed = SPEEDS[speedIndex];
+  const speedFill = SPEEDS.length > 1 ? (speedIndex / (SPEEDS.length - 1)) * 100 : 0;
+  const speedDisabled = !moves.length || total <= 0;
+  const changeSpeed = (next: number) => setSpeedIndex(Math.max(0, Math.min(SPEEDS.length - 1, Math.round(next))));
 
   const setTime = useCallback((value: number) => {
     const clamped = Math.max(0, Math.min(total, value));
@@ -291,15 +295,48 @@ export default function PathScreen({ result, docName, onJumpToLine, onGoToCode }
               style={{ '--progress': `${progressPct}%` } as CSSProperties}
               disabled={!moves.length || total <= 0}
             />
-            <button
-              type="button"
-              className="speed-btn"
-              onClick={() => setSpeedIndex((i) => (i + 1) % SPEEDS.length)}
-              aria-label={`回放速度 ${speed} 倍，点击切换`}
-              title="切换回放速度"
-            >
-              {speed}×
-            </button>
+          </div>
+          <div className="speed-bar" role="group" aria-label="回放速度控制">
+            <div className="speed-bar-head">
+              <span className="speed-label">回放速度</span>
+              <strong className="speed-value">{speed}×{speed === 1 ? ' · 实时' : ''}</strong>
+            </div>
+            <div className="speed-bar-controls">
+              <button
+                type="button"
+                className="speed-step-btn"
+                onClick={() => changeSpeed(speedIndex - 1)}
+                disabled={speedDisabled || speedIndex <= 0}
+                aria-label="减慢回放速度"
+                title="减慢速度"
+              >
+                −
+              </button>
+              <input
+                className="speed-slider"
+                type="range"
+                min={0}
+                max={SPEEDS.length - 1}
+                step={1}
+                value={speedIndex}
+                onChange={(e) => changeSpeed(Number(e.target.value))}
+                aria-label="回放速度"
+                aria-valuetext={`${speed} 倍速`}
+                style={{ '--speed-fill': `${speedFill}%` } as CSSProperties}
+                disabled={speedDisabled}
+              />
+              <button
+                type="button"
+                className="speed-step-btn"
+                onClick={() => changeSpeed(speedIndex + 1)}
+                disabled={speedDisabled || speedIndex >= SPEEDS.length - 1}
+                aria-label="加快回放速度"
+                title="加快速度"
+              >
+                +
+              </button>
+            </div>
+            <div className="speed-scale" aria-hidden="true"><span>慢 0.25×</span><span>快 200×</span></div>
           </div>
           <div className="transport-info">
             <div className="transport-time">

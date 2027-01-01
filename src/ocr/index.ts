@@ -45,3 +45,6 @@ export type { PaddleModelKey, PaddleRecognitionResult, PaddleRecognizeOptions } 
 export { scoreOcrResult, shouldTryPaddle } from './quality';
 export { recognizeGcodeSmart } from './smart';
 export type { SmartRecognizeResult } from './smart';
+export { findBoxColumnBoundaries, findImageColumnGutters } from './layout';
+export type { BoxLike, ColumnGutter } from './layout';
+export { detectTwoColumnLayout } from './paddle';

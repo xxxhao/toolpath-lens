@@ -130,8 +130,8 @@ flowchart TD
 
 - `src/ocr/recognizer.ts` 的 `recognizeGcode(source, options)` 通过 `resolveOcrAssetDir()` 把资源目录解析为同源绝对 URL（默认读取 Vite 的 `BASE_URL`，自动兼容 Pages 子路径），以 `createWorker('eng', OEM.LSTM_ONLY, { workerPath, corePath, langPath, gzip: true })` 初始化**单例** Worker；Worker 串行处理识别队列、支持 `AbortSignal` 取消，失败或取消后会销毁并在下次调用时重建；
 - 参数设置为 `PSM.SINGLE_BLOCK`、把 `tessedit_char_whitelist` 限制到 G 代码所需的大写字母、数字与标点（末尾保留空格，避免词粘连），并保留词间空格供后续清洗；`recognizeGcode` 返回 `{ result, enhancedDataUrl, meta }`，其中 `enhancedDataUrl` 仅是本机预览用的 JPEG/PNG data URL，不产生网络请求；
-- `src/ocr/smart.ts` 的 `recognizeGcodeSmart` 是界面调用的入口：先跑 Tesseract；`shouldTryPaddle` 在置信度低于 70%、存在空/无效行（≥12%）或丢弃字符过多时，动态加载并运行 `src/ocr/paddle.ts` 的本地 PP-OCR 增强引擎；
-- PP-OCR 路径按输入灰度中位数选模型（中位数 <110 的深色机床屏幕用 PP-OCRv5 English mobile；浅色程序单用 PP-OCRv6 tiny）；先将输入解码到最长边 1800、应用手动旋转、灰度化 + min/max 自动对比度（必要时应用 Tesseract 的显著纠偏角 ≥2.5°），再用 `mergePaddleItemsToLines` 按文本框纵向重叠（≥65%）重新聚类成视觉行、按 x 拼接，`filterProgramLines` 过滤标题栏/中文状态/混合百分比 UI 行；最后用 `scoreOcrResult` 对比 Tesseract 与 PP-OCR 清洗结果，选质量更高者（PP-OCR 失败或质量不占优时保留 Tesseract 结果）。PP-OCR 资产并发懒加载并缓存 Service 实例，不用 WebGPU，固定 WASM；
+- `src/ocr/smart.ts` 的 `recognizeGcodeSmart` 是界面调用的入口：先跑 Tesseract；`shouldTryPaddle` 在置信度低于 70%、存在空/无效行（≥12%）或丢弃字符过多时触发增强；`detectTwoColumnLayout(source)` 还会用图像投影检测明显纵向栏缝——即使 Tesseract 置信度尚可，双栏版面也走 PP-OCR 分栏复核，避免两栏被拼进同一行；
+- PP-OCR 路径按输入灰度中位数选模型（中位数 <110 的深色机床屏幕用 PP-OCRv5 English mobile；浅色程序单用 PP-OCRv6 tiny）；先将输入解码到最长边 1800、应用手动旋转、灰度化 + min/max 自动对比度（必要时应用 Tesseract 的显著纠偏角 ≥2.5°），再用 `mergePaddleItemsToLines(items,width,height)` 把文本框聚类为视觉行：`src/ocr/layout.ts` 的 `findBoxColumnBoundaries` 对每个 x 累计覆盖文本框高度，找出贯穿多行的低覆盖栏缝（<5% 最大覆盖、宽度 ≥1.8% 图宽），按文本框左边缘分到各栏，逐栏按行聚类并按 x 拼接，**先左栏从上到下再接右栏从上到下**；`filterProgramLines` 过滤标题栏/中文状态/混合百分比 UI 行；最后用 `scoreOcrResult` 对比 Tesseract 与 PP-OCR 清洗结果，选质量更高者（PP-OCR 失败或质量不占优时保留 Tesseract 结果）。PP-OCR 资产并发懒加载并缓存 Service 实例，不用 WebGPU，固定 WASM；
 - `src/ocr/clean.ts` 负责把 OCR 文本还原为可编辑 G 代码：统一全角/异常字符、规范化空白、逐块扫描地址字母与数字、依据上下文修正 `O↔0`、`I/l↔1`、`S↔5`、`B↔8` 等常见混淆，并保护小数点、正负号与括号注释；对 G2/G3 行中无法归属的裸数字按保守规则补回缺失的 I/J 圆心地址（已有地址时不重复插入）；无法可信修复或丢弃字符的行会保留可见问题、给出提示并降低置信度；
 - 针对点阵屏幕的额外清洗：把 `×`/`✕`/`╳` 归一化为 `X`、`￥`/`¥` 为 `Y`；在代码部分修复 `G01` 后紧接被读成 `6/C` 的下一段 G 地址（如 `G01691X → G01G91X`），以及 `G43/G44` 后紧跟被读成 `7/2` 的 Z 地址（如 `G43761.68 → G43Z61.68`）；无 X/Y 的整圆圆弧也会补回被读成裸数字的 I；所有修复计入 `corrections` 并保留警告/丢弃字符提示；
 - `cleanOcrLine(rawLine, tesseractConfidence)` 返回清理后的代码行、校正数量、原始文本与行置信度；`convertOcrText(rawText, tesseractLines)` 汇总成 `OcrResult`（`rawText`、`code`、行列表、加权置信度、`removedChars`、`corrections`、`warnings`、耗时）；
@@ -157,8 +157,8 @@ flowchart TD
 
 ### 6.3 刀路与回放
 
-- `PathScreen.tsx` 持有回放状态：`viewMode`（3D / XY / XZ / YZ）、图层开关、`playing`、`playhead`、倍率与 `fitSignal`；
-- `src/lib/path.ts` 将 `moves` 转成时长权重：`buildPlaybackCumulative` 建立前缀和，`locatePlayback` 二分查找当前段与段内进度，`interpolateMovePoint` 沿 `points` 按弧长插值当前坐标；`requestAnimationFrame` 推进播放头，速度档位改变时间缩放；
+- `PathScreen.tsx` 持有回放状态：`viewMode`（3D / XY / XZ / YZ）、图层开关、`playing`、`playhead`、速度档位（`SPEEDS = [0.25, 0.5, 1, 2, 5, 10, 20, 60, 200]`，默认 5×，−/+ 按钮与滑块都更新 `speedIndex`）与 `fitSignal`；
+- `src/lib/path.ts` 将 `moves` 转成时长权重：`buildPlaybackCumulative` 建立前缀和，`locatePlayback` 二分查找当前段与段内进度，`interpolateMovePoint` 沿 `points` 按弧长插值当前坐标；`requestAnimationFrame` 推进播放头（`dt * speed`），速度档位改变时间缩放，播放中切换立即生效；
 - `ToolpathViewer.tsx` 是纯 Canvas 2D 渲染器，不依赖 WebGL：接收 `moves`、`currentMoveIndex`、`currentProgress`、`viewMode`、`showRapid`、`showFeed`、`showGrid` 与 `fitSignal`，内部做 DPR 适配、ResizeObserver、自适应缩放、平移/缩放与 3D 轨道旋转（指针单指拖动、双指手势与滚轮）；按 `kind` 着色/虚线区分快速、切削、圆弧、下刀与循环，并绘制当前刀具位置；
 - `DiagnosticsPanel` 按 error → warning → info、再按行号排序，点击可跳到源行；
 - 回放时间与统计都来自模拟结果，是估算值而非机床上真实循环时间（未建模加减速、换刀、主轴启停等）。
@@ -193,9 +193,9 @@ flowchart TD
 
 ## 9. 测试与持续集成
 
-- **单元测试（Vitest）**：`tests/core/` 覆盖方言、直线/圆弧/整圆/螺旋、公英制、固定循环、子程序、偏置与诊断；`tests/ocr/clean.test.ts` 与 `tests/ocr/preprocess.test.ts` 覆盖 OCR 文本清洗与图像预处理。运行 `npm run test:run`；
+- **单元测试（Vitest，153 项）**：`tests/core/` 覆盖方言、直线/圆弧/整圆/螺旋、公英制、固定循环、子程序、偏置与诊断；`tests/ocr/` 覆盖文本清洗、图像预处理、手动裁剪、PP-OCR 行合并与双栏检测、图像栏缝检测及结果质量阈值。运行 `npm run test:run`；
 - **类型检查**：`npm run typecheck`（`tsc --noEmit`）；
-- **E2E 冒烟**：`npm run e2e` 自动构建生产包并验证桌面/手机界面、四种方言、OCR、导入导出与离线 PWA；脚本位于 `scripts/e2e-smoke.mjs`；
+- **E2E 冒烟**：`npm run e2e` 自动构建生产包并验证桌面/手机界面、回放速度条（0.25×–200×）、四种方言、OCR（含双栏程序先左后右拼接）、导入导出与离线 PWA；脚本位于 `scripts/e2e-smoke.mjs`；
 - **持续集成与部署**：CI 与 Pages 的 Actions 工作流定义保存在本地 `ci-workflows` 分支，需由具备 GitHub `workflow` 权限的账号补充到 `.github/workflows/` 后启用；当前在线站点由 `gh-pages` 分支的静态构建发布。
 
 ## 10. 已知限制与威胁模型

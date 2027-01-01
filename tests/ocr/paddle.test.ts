@@ -26,6 +26,25 @@ describe('mergePaddleItemsToLines', () => {
     expect(lines.map((line) => line.text)).toEqual(['@1G9118 7T5 - NT18Q-010YHH(26.', 'G01691X18.4F5000.']);
   });
 
+  it('双栏页面先输出左栏全部行，再输出右栏全部行', () => {
+    const lines = mergePaddleItemsToLines([
+      { text: 'T11:', confidence: 0.97, box: box(59, 80, 58, 25) },
+      { text: 'G02 X.9996 Y20.4431+0.02 R20.4675+0.', confidence: 0.95, box: box(557, 87, 465, 24) },
+      { text: 'G00 G90 G54 X0.0 Y0.0 S3000 M03 A0.:', confidence: 0.96, box: box(54, 104, 467, 31) },
+      { text: 'G01 X17.9793 Y19.6128+0.02:', confidence: 0.94, box: box(562, 110, 342, 25) },
+      { text: 'M51;', confidence: 0.9, box: box(40, 353, 69, 30) },
+      { text: 'T22;', confidence: 0.9, box: box(563, 354, 58, 29) },
+    ], 1070, 900);
+    expect(lines.map((line) => line.text)).toEqual([
+      'T11:',
+      'G00 G90 G54 X0.0 Y0.0 S3000 M03 A0.:',
+      'M51;',
+      'G02 X.9996 Y20.4431+0.02 R20.4675+0.',
+      'G01 X17.9793 Y19.6128+0.02:',
+      'T22;',
+    ]);
+  });
+
   it('忽略空文本并保留无坐标框的后备顺序', () => {
     const lines = mergePaddleItemsToLines([
       { text: '  ' }, { text: 'G00 X0.' }, { text: 'M30' },
