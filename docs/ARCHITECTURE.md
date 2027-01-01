@@ -107,9 +107,9 @@ flowchart TD
 
 ### 5.1 静态资源与离线
 
-- `scripts/setup-ocr-assets.mjs` 在 `npm run setup:ocr` / `predev` / `prebuild` 时，把 `tesseract.js/dist/worker.min.js`、三个 LSTM WASM 核心（scalar、SIMD、relaxed-SIMD）和 `eng.traineddata.gz`（`best_int` 量化模型）复制到 `public/ocr/`；
-- 这些文件不作为 ES 模块打包，而是由 Tesseract.js 的 `workerPath` / `corePath` / `langPath` 在运行时按同源 URL 加载。`public/ocr/` 被 `.gitignore` 忽略，克隆后由脚本生成；
-- Workbox 将它们全部加入预缓存，因此离线识别不依赖 CDN。更换语言或核心时需同步修改复制脚本和缓存 glob/大小上限；
+- `scripts/setup-ocr-assets.mjs` 在 `npm run setup:ocr` / `predev` / `prebuild` 时，把 `tesseract.js/dist/worker.min.js`、三个 LSTM WASM 核心（scalar、SIMD、relaxed-SIMD）和 `eng.traineddata.gz`（`best_int` 量化模型）复制到 `public/ocr/`；同时从 `onnxruntime-web/dist` 复制 WASM-only 运行时（`ort-wasm-simd-threaded.mjs/.wasm`），并准备 PP-OCRv5 English mobile、PP-OCRv6 tiny 模型与词典到 `public/ocr/ppu/`；PP-OCR 模型首次下载到 `.cache/ocr-ppu/`（已被 ignore），之后离线复用；
+- Tesseract 资源由 `workerPath` / `corePath` / `langPath` 按同源 URL 加载；PP-OCR 走 `ppu-paddle-ocr/web` 动态导入，模型、词典与 ORT WASM 全部以同源静态 URL（`import.meta.env.BASE_URL` + `ocr/ppu/`）读取，图片不离开设备；`public/ocr/` 被 `.gitignore` 忽略，克隆后由脚本生成；
+- Workbox 预缓存上述全部文件（含 `.ort`、`.wasm`、`.mjs`、`.txt`，单文件上限 16 MB 覆盖约 14.8 MB 的 ORT WASM 与 8 MB 模型），因此离线识别与增强复核不依赖 CDN。完整离线缓存约 49 MB。更换语言/模型/核心时需同步修改复制脚本、缓存 glob 与大小上限；
 - `OcrProgress` 将阶段分为 `loading`、`preprocess`、`recognizing`、`cleaning`、`done`、`error`，供界面显示真实进度，不模拟进度条。
 
 ### 5.2 图像预处理
@@ -119,7 +119,7 @@ flowchart TD
 1. 图片解码与分辨率适配：长边 ≥1500 px 的图保持原分辨率（超大图等比降采样至默认最长边 2200 px），长边 <1500 px 的小图按最多 2× 放大，控制内存、耗时并避免过度放大产生的识别伪影；
 2. 可选手动旋转（0/90/180/270 或任意角度）；
 3. 灰度化、按百分位裁剪后的对比度拉伸（默认 1.5%–98.5%）与可调对比度 1–3×；
-4. 可选的投影轮廓估计纠偏（默认上限 8°）与旋转；
+4. 可选的投影轮廓估计纠偏（默认上限 10°）：对全部墨迹像素蓄水池均匀抽样（最多 20 万点）、0.2° 细化，并要求最优点相对 0° 至少有 9% 的投影集中度提升，避免网格混叠与低对比度阴影误判；结果大于 0.18° 才旋转；
 5. 根据灰度中位数自动判断深底浅字/浅底深字，或尊重用户的显式反相；
 6. 在 `threshold` 为真时执行基于积分图的 Sauvola 自适应阈值，输出高对比度黑白画布供 OCR 使用；
 7. 返回处理画布及 `PreprocessMeta`（源/结果尺寸、旋转、纠偏角、反相、对比度与阈值参数），便于调试与界面提示。
@@ -130,9 +130,12 @@ flowchart TD
 
 - `src/ocr/recognizer.ts` 的 `recognizeGcode(source, options)` 通过 `resolveOcrAssetDir()` 把资源目录解析为同源绝对 URL（默认读取 Vite 的 `BASE_URL`，自动兼容 Pages 子路径），以 `createWorker('eng', OEM.LSTM_ONLY, { workerPath, corePath, langPath, gzip: true })` 初始化**单例** Worker；Worker 串行处理识别队列、支持 `AbortSignal` 取消，失败或取消后会销毁并在下次调用时重建；
 - 参数设置为 `PSM.SINGLE_BLOCK`、把 `tessedit_char_whitelist` 限制到 G 代码所需的大写字母、数字与标点（末尾保留空格，避免词粘连），并保留词间空格供后续清洗；`recognizeGcode` 返回 `{ result, enhancedDataUrl, meta }`，其中 `enhancedDataUrl` 仅是本机预览用的 JPEG/PNG data URL，不产生网络请求；
+- `src/ocr/smart.ts` 的 `recognizeGcodeSmart` 是界面调用的入口：先跑 Tesseract；`shouldTryPaddle` 在置信度低于 70%、存在空/无效行（≥12%）或丢弃字符过多时，动态加载并运行 `src/ocr/paddle.ts` 的本地 PP-OCR 增强引擎；
+- PP-OCR 路径按输入灰度中位数选模型（中位数 <110 的深色机床屏幕用 PP-OCRv5 English mobile；浅色程序单用 PP-OCRv6 tiny）；先将输入解码到最长边 1800、应用手动旋转、灰度化 + min/max 自动对比度（必要时应用 Tesseract 的显著纠偏角 ≥2.5°），再用 `mergePaddleItemsToLines` 按文本框纵向重叠（≥65%）重新聚类成视觉行、按 x 拼接，`filterProgramLines` 过滤标题栏/中文状态/混合百分比 UI 行；最后用 `scoreOcrResult` 对比 Tesseract 与 PP-OCR 清洗结果，选质量更高者（PP-OCR 失败或质量不占优时保留 Tesseract 结果）。PP-OCR 资产并发懒加载并缓存 Service 实例，不用 WebGPU，固定 WASM；
 - `src/ocr/clean.ts` 负责把 OCR 文本还原为可编辑 G 代码：统一全角/异常字符、规范化空白、逐块扫描地址字母与数字、依据上下文修正 `O↔0`、`I/l↔1`、`S↔5`、`B↔8` 等常见混淆，并保护小数点、正负号与括号注释；对 G2/G3 行中无法归属的裸数字按保守规则补回缺失的 I/J 圆心地址（已有地址时不重复插入）；无法可信修复或丢弃字符的行会保留可见问题、给出提示并降低置信度；
+- 针对点阵屏幕的额外清洗：把 `×`/`✕`/`╳` 归一化为 `X`、`￥`/`¥` 为 `Y`；在代码部分修复 `G01` 后紧接被读成 `6/C` 的下一段 G 地址（如 `G01691X → G01G91X`），以及 `G43/G44` 后紧跟被读成 `7/2` 的 Z 地址（如 `G43761.68 → G43Z61.68`）；无 X/Y 的整圆圆弧也会补回被读成裸数字的 I；所有修复计入 `corrections` 并保留警告/丢弃字符提示；
 - `cleanOcrLine(rawLine, tesseractConfidence)` 返回清理后的代码行、校正数量、原始文本与行置信度；`convertOcrText(rawText, tesseractLines)` 汇总成 `OcrResult`（`rawText`、`code`、行列表、加权置信度、`removedChars`、`corrections`、`warnings`、耗时）；
-- `OcrScreen` 展示原图/增强预览、进度、整体置信度与清洗计数、校对提醒、可编辑的 G 代码，并可展开查看 Tesseract 原始输出；**导入操作必须由用户确认**，不会自动覆盖已有程序。
+- `OcrScreen` 展示原图/增强预览、进度、整体置信度与清洗计数、本地引擎标签（Tesseract 或 PP-OCR 屏幕文字增强）、校对提醒、可编辑的 G 代码，并可展开查看本次 OCR 的原始输出；**导入操作必须由用户确认**，不会自动覆盖已有程序。
 
 ### 5.4 从识别到刀路
 

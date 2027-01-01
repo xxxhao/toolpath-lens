@@ -15,7 +15,8 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
-import { isAbortError, recognizeGcode, type RecognizeOptions } from '../ocr/recognizer';
+import { isAbortError, type RecognizeOptions } from '../ocr/recognizer';
+import { recognizeGcodeSmart } from '../ocr/smart';
 import type { OcrProgress, OcrResult } from '../ocr/types';
 import {
   CROP_MAX_SIDE,
@@ -79,6 +80,7 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
   const [previewEnhanced, setPreviewEnhanced] = useState(false);
   const [result, setResult] = useState<OcrResult | null>(null);
   const [editedCode, setEditedCode] = useState('');
+  const [engine, setEngine] = useState<'tesseract' | 'paddle' | null>(null);
   const [progress, setProgress] = useState<OcrProgress>({ stage: 'preprocess', percent: 0, message: '准备识别' });
   const [error, setError] = useState<string | null>(null);
   const [enhance, setEnhance] = useState<EnhanceState>(DEFAULT_ENHANCE);
@@ -130,15 +132,17 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
     if (config.invert !== 'auto') options.invert = config.invert === 'on';
 
     setPhase('recognizing');
+    setEngine(null);
     setError(null);
     setPreviewEnhanced(false);
     setLastRunKey(JSON.stringify(config));
     setProgress({ stage: 'preprocess', percent: 2, message: '正在读取并增强图片…' });
 
     try {
-      const recognized = await recognizeGcode(source, options);
+      const recognized = await recognizeGcodeSmart(source, options);
       if (runId !== runIdRef.current) return;
       setResult(recognized.result);
+      setEngine(recognized.engine);
       setEditedCode(recognized.result.code);
       setEnhancedUrl(recognized.enhancedDataUrl || null);
       setProgress({
@@ -238,6 +242,7 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
       setCropRect(normalized);
       setFileName(active.name);
       setResult(null);
+      setEngine(null);
       setEditedCode('');
       setEnhancedUrl(null);
       setLastRunKey(null);
@@ -482,7 +487,7 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
                     </span>
                   ))}
                 </div>
-                <p className="ocr-status-note"><ShieldCheck size={13} /> 首次识别需加载约 10–15 MB 的本地模型，之后可离线使用。照片不会离开这台设备。</p>
+                <p className="ocr-status-note"><ShieldCheck size={13} /> 识别模型随应用离线保存；屏幕/低置信度照片会自动用增强引擎复核，照片不会离开这台设备。</p>
               </div>
             )}
 
@@ -492,7 +497,7 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
                 <h3>从照片到刀路，只要三步</h3>
                 <ol className="ocr-steps-list">
                   <li><span>1</span><div><strong>拍摄或选图，再手动截取</strong><p>拖动选区只保留程序文字；也可以直接识别整张图片。</p></div></li>
-                  <li><span>2</span><div><strong>本机增强与识别</strong><p>自动纠偏、对比度增强、Tesseract OCR 与 G 代码混淆修正。</p></div></li>
+                  <li><span>2</span><div><strong>本机增强与识别</strong><p>自动纠偏、对比度增强与 G 代码混淆修正；Tesseract 与 PP-OCR 双引擎自动择优。</p></div></li>
                   <li><span>3</span><div><strong>校对后导入模拟</strong><p>在可编辑结果中逐行核对，再一键生成刀路与诊断。</p></div></li>
                 </ol>
                 <div className="ocr-local-banner">
@@ -519,6 +524,11 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
                   <div><span>自动修正</span><strong>{result.corrections}</strong></div>
                   <div><span>耗时</span><strong>{result.elapsedMs >= 1000 ? `${(result.elapsedMs / 1000).toFixed(1)}s` : `${result.elapsedMs}ms`}</strong></div>
                 </div>
+                {engine && (
+                  <p className="ocr-engine-note" title="识别只在本机运行，图片不会上传">
+                    <ShieldCheck size={12} /> 本地引擎：{engine === 'paddle' ? 'PP-OCR 屏幕文字增强' : 'Tesseract'}
+                  </p>
+                )}
 
                 {result.warnings.length > 0 && (
                   <div className="ocr-warnings">

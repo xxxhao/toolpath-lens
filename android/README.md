@@ -1,10 +1,10 @@
 # Android 离线壳（APK）
 
-该目录是 **刀路速览** 的 Android 原生 WebView 壳。APK 内置前端页面、字体、图标、示例图片以及 OCR worker、WASM 核心与英文模型（`eng.traineddata.gz.bin`），不需要外部浏览器，也不需要在首次启动时联网；OCR 与刀路计算仍全部在本机完成。
+该目录是 **刀路速览** 的 Android 原生 WebView 壳。APK 内置前端页面、字体、图标、示例图片，以及 Tesseract OCR worker/WASM/英文模型（`eng.traineddata.gz.bin`）与 PP-OCRv5 English / PP-OCRv6 tiny 模型、ONNX Runtime WASM（`ocr/ppu/`），不需要外部浏览器，也不需要在首次启动时联网；OCR 与刀路计算仍全部在本机完成。
 
 - 最低系统：Android 10（API 29）
 - 应用 ID：`io.github.xxxhao.toolpathlens`
-- 版本：0.2.0（versionCode 2）
+- 版本：0.3.0（versionCode 3）
 - 权限：仅 `INTERNET`（WebView 加载本地 `appassets` 及打开外部链接所需，不用于上传数据）
 
 ## 已实现的 WebView 适配
@@ -24,7 +24,7 @@ npm ci
 npm run android:assets   # 等价于 node scripts/prepare-android-assets.mjs
 ```
 
-`npm run android:assets` 会以 `VITE_BASE=./`、`VITE_DISABLE_PWA=1` 构建 `dist/`，清空并拷贝到 `android/app/src/main/assets/public/`，再把 `ocr/lang/eng.traineddata.gz` 改名为 `.gz.bin`。
+`npm run android:assets` 会以 `VITE_BASE=./`、`VITE_DISABLE_PWA=1` 构建 `dist/`，清空并拷贝到 `android/app/src/main/assets/public/`，再把 `ocr/lang/eng.traineddata.gz` 改名为 `.gz.bin`。Tesseract 与 PP-OCR 的模型/WASM 由 `npm run setup:ocr`（prebuild 自动调用）从 `node_modules` 和 `.cache/ocr-ppu/` 准备到 `public/ocr/`；新克隆首次运行会下载约 19 MB PP-OCR 模型到 `.cache/ocr-ppu/`。
 
 签名文件不提交到仓库：在 `android/keystore/` 放置 `keystore.properties`（`storeFile` / `storePassword` / `keyAlias` / `keyPassword`）与 keystore。然后：
 
@@ -39,10 +39,10 @@ gradle assembleRelease --no-daemon
 
 ## 验证状态
 
-- **已验证**：Gradle release 构建成功；APK v2 签名验证通过；`aapt2 dump badging` 确认包名、版本、minSdk 29、targetSdk 34、应用名与启动 Activity；APK 内容包含全部前端与 OCR 资源；解包出的 `eng.traineddata.gz.bin` 为 2,952,873 字节且以 gzip 魔数 `1F 8B` 开头；
-- **已验证（Android 14 模拟器）**：通过 ApkStart 0.5.0 的 Android 14（API 34）Google Play x86_64 模拟器实际安装运行，验证启动、内置 OCR、相册选图后重新识别、手动截取识别区域与导出 `.nc` 到 `下载/ToolpathLens/`；
+- **已验证**：Gradle release 构建成功；APK v2 签名验证通过；`aapt2 dump badging` 确认包名、版本 0.3.0（versionCode 3）、minSdk 29、targetSdk 34、应用名与启动 Activity；APK 内容包含全部前端与双 OCR 资源（`ocr/ppu/ort/ort-wasm-simd-threaded.wasm` 14,848,852 字节、PP-OCRv5 English / v6 tiny 模型与词典）；解包出的 `eng.traineddata.gz.bin` 为 2,952,873 字节且以 gzip 魔数 `1F 8B` 开头；
+- **已验证（Android 14 模拟器）**：通过 ApkStart 0.5.0 的 Android 14（API 34）Google Play x86_64 模拟器实际安装运行，验证启动、内置 Tesseract OCR、相册选图后重新识别、手动截取识别区域、**真实马扎克机床屏幕照片自动触发本地 PP-OCR 增强（11 行、88% 置信度、约 3.1 秒）**，以及导出 `.nc` 到 `下载/ToolpathLens/`；
 - **尚未验证**：原生相机拍照链路（模拟器未配置摄像头）。首次安装后请实际验证「拍照识别」；如遇问题请附机型、Android 版本与操作步骤到 GitHub Issues。
 
 ## 发布
 
-APK 作为 GitHub Release 附件发布（当前为 `v0.2.0` 的 `toolpath-lens-v0.2.0-android.apk`），不提交到 Git 历史。Android 10+ 用户可允许“安装未知应用”后直接安装。
+APK 作为 GitHub Release 附件发布（当前为 `v0.3.0` 的 `toolpath-lens-v0.3.0-android.apk`），不提交到 Git 历史。Android 10+ 用户可允许“安装未知应用”后直接安装。

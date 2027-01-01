@@ -1,7 +1,7 @@
 {
   "name": "toolpath-lens",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "刀路速览 — 离线优先的手机端 CNC 程序编辑、本地 OCR 与刀路模拟 PWA",
   "type": "module",
   "license": "MIT",
@@ -33,6 +33,8 @@
     "@tesseract.js-data/eng": "^1.0.0",
     "codemirror": "^6.0.2",
     "lucide-react": "^1.98.0",
+    "onnxruntime-web": "^1.31.1",
+    "ppu-paddle-ocr": "^6.11.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tesseract.js": "^7.0.0"

@@ -128,7 +128,12 @@ function otsuInfo(gray: GrayscaleData): { threshold: number; inkDark: boolean; i
 
 /**
  * 投影轮廓法估计纠偏角（度）。返回的是应顺时针施加到图像上的角度；
- * 文本向右上方倾斜时返回负角（逆时针转回来）。估计在 ≤900px 的采样点上完成。
+ * 文本向右上方倾斜时返回负角（逆时针转回来）。
+ *
+ * 对所有墨迹像素做蓄水池均匀抽样（最多 20 万点），而不是按 x/y 网格跳采：
+ * 网格采样会与点阵笔画周期发生混叠，对 8° 倾斜的真实文字照片反而误判为 0°。
+ * 同时要求最优点相对 0° 至少有 9% 的投影集中度提升，避免在低对比度/阴影噪声图上
+ * 把偶然的小波动误当成倾斜（曾把正常程序单误转 10°）。
  */
 export function estimateSkewAngle(gray: GrayscaleData, width: number, height: number, maxAngle = 8): number {
   if (width < 8 || height < 8 || gray.length < width * height) return 0;
@@ -137,23 +142,39 @@ export function estimateSkewAngle(gray: GrayscaleData, width: number, height: nu
   const { threshold, inkDark, inkCount } = otsuInfo(gray);
   const total = width * height;
   if (inkCount < 40 || inkCount > total * 0.72) return 0;
-  const step = Math.max(1, Math.ceil(Math.max(width, height) / 900));
-  const xsArr: number[] = [];
-  const ysArr: number[] = [];
+  const maxSamples = 200000;
+  const cap = Math.min(inkCount, maxSamples);
+  const xs = new Int32Array(cap);
+  const ys = new Int32Array(cap);
   const cx = width / 2;
   const cy = height / 2;
-  for (let y = 0; y < height; y += step) {
+  let seen = 0;
+  let rng = 0x9e3779b9 >>> 0;
+  const nextRandom = () => {
+    rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0;
+    return rng / 4294967296;
+  };
+  for (let y = 0; y < height; y++) {
     const row = y * width;
-    for (let x = 0; x < width; x += step) {
+    for (let x = 0; x < width; x++) {
       const v = gray[row + x];
       const isInk = inkDark ? v <= threshold : v > threshold;
-      if (isInk) { xsArr.push(x - cx); ysArr.push(y - cy); }
+      if (!isInk) continue;
+      if (seen < cap) {
+        xs[seen] = x - cx;
+        ys[seen] = y - cy;
+      } else {
+        const picked = Math.floor(nextRandom() * (seen + 1));
+        if (picked < cap) {
+          xs[picked] = x - cx;
+          ys[picked] = y - cy;
+        }
+      }
+      seen++;
     }
   }
-  const n = xsArr.length;
+  const n = Math.min(seen, cap);
   if (n < 40) return 0;
-  const xs = Int32Array.from(xsArr);
-  const ys = Int32Array.from(ysArr);
   const range = Math.ceil(Math.sqrt(cx * cx + cy * cy)) + 2;
   const bins = new Int32Array(range * 2 + 3);
   const offset = range + 1;
@@ -170,20 +191,23 @@ export function estimateSkewAngle(gray: GrayscaleData, width: number, height: nu
     for (let k = 0; k < bins.length; k++) score += bins[k] * bins[k];
     return score;
   };
+  const zeroScore = scoreAt(0);
   let bestAngle = 0;
-  let bestScore = -1;
+  let bestScore = zeroScore;
   for (let a = -limit; a <= limit + 1e-9; a += 1) {
+    if (a === 0) continue;
     const s = scoreAt(a);
     if (s > bestScore) { bestScore = s; bestAngle = a; }
   }
   const coarse = bestAngle;
   for (let a = coarse - 0.8; a <= coarse + 0.8 + 1e-9; a += 0.2) {
-    if (Math.abs(a) > limit) continue;
+    if (Math.abs(a) > limit || Math.abs(a) < 1e-9) continue;
     const s = scoreAt(a);
     if (s > bestScore) { bestScore = s; bestAngle = a; }
   }
-  // 无倾斜时避免抖动。
+  // 无倾斜/低对比度时避免抖动和把阴影噪声误判为大幅倾斜。
   if (Math.abs(bestAngle) < 0.18) return 0;
+  if (bestScore < zeroScore * 1.09) return 0;
   return Math.round(bestAngle * 100) / 100;
 }
 
@@ -513,7 +537,7 @@ export async function prepareImage(source: ImageSource, options: PrepareOptions 
 
   if (options.deskew !== false) {
     report(38, '检测文字倾斜…');
-    const angle = estimateSkewAngle(gray, width, height, 8);
+    const angle = estimateSkewAngle(gray, width, height, 10);
     if (Math.abs(angle) >= 0.2) {
       report(48, '自动校正透视倾斜…');
       const bg = grayBorderMedian(gray, width, height);

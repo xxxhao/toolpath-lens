@@ -272,3 +272,25 @@ describe('内部辅助函数与白名单', () => {
     expect(__test__.splitComments('G0 X0 (A;B) ; tail')).toEqual({ codePart: 'G0 X0  ', comments: ['A;B'] });
   });
 });
+
+describe('点阵屏幕 / 增强引擎的 OCR 修复', () => {
+  it('乘号与全角货币符号归一化为 X / Y', () => {
+    expect(cleanOcrLine('G0×14.3').code).toBe('G0 X14.3');
+    expect(cleanOcrLine('G68 X0. ￥0. R16.').code).toBe('G68 X0. Y0. R16.');
+  });
+
+  it('G01 后被读成 6/C 的下一个 G 地址被修复', () => {
+    const r = cleanOcrLine('G01691X-4.3F200.');
+    expect(r.code).toBe('G01 G91 X-4.3 F200.');
+    expect(r.corrections).toBeGreaterThanOrEqual(1);
+  });
+
+  it('G43/G44 后被读成 7/2 的 Z 地址被修复', () => {
+    expect(cleanOcrLine('G43761.68-0.005H16M08').code).toBe('G43 Z61.68 H16 M08');
+    expect(cleanOcrLine('G43261.68H16M08').code).toBe('G43 Z61.68 H16 M08');
+  });
+
+  it('无 X/Y 的整圆圆弧也补回被读成裸数字的 I，并放在进给地址前', () => {
+    expect(cleanOcrLine('G02114.3F700.').code).toBe('G02 I14.3 F700.');
+  });
+});

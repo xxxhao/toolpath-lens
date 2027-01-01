@@ -40,3 +40,8 @@ export {
   resolveOcrAssetDir,
 } from './recognizer';
 export type { RecognizeGcodeResult, RecognizeOptions } from './recognizer';
+export { filterProgramLines, mergePaddleItemsToLines, recognizeWithPaddle } from './paddle';
+export type { PaddleModelKey, PaddleRecognitionResult, PaddleRecognizeOptions } from './paddle';
+export { scoreOcrResult, shouldTryPaddle } from './quality';
+export { recognizeGcodeSmart } from './smart';
+export type { SmartRecognizeResult } from './smart';

@@ -68,6 +68,8 @@ function normalizeWidth(input: string): string {
     if (code === 0x3000) out += ' ';
     else if (code >= 0xff01 && code <= 0xff5e) out += String.fromCharCode(code - 0xfee0);
     else if ('−–—﹣－'.includes(raw)) out += '-';
+    else if ('×✕✖╳'.includes(raw)) out += 'X';
+    else if ('￥¥'.includes(raw)) out += 'Y';
     else out += raw;
   }
   return out;
@@ -312,16 +314,37 @@ function scoreToConfidence(base: number, corrections: number, removed: number, w
 }
 
 /**
+ * 修复点阵屏幕字体常见的地址字母误读（只改代码部分，不动注释）：
+ *  - G01 + 被读成 6/C 的下一段 G 代码，如 G01691X → G01G91X；
+ *  - G43/G44 后紧跟被读成 2/7 的 Z 地址，如 G43761.68 → G43Z61.68。
+ * 这些形态本身不是合法 G 代码（G 后紧跟无地址裸数字 / G43 后无地址数字），
+ * 因此只在明确的代码结构中修复。
+ */
+function repairAddressConfusions(spaced: string): { text: string; corrections: number } {
+  let text = spaced;
+  let corrections = 0;
+  text = text.replace(/\b(G[0-9]{1,2})([6C])([0-9]{2})(?=[A-Z])/g, (_match, prev: string, _bad: string, digits: string) => {
+    corrections++;
+    return prev + 'G' + digits;
+  });
+  const g43 = /^(G4[34])([27])(?=[0-9]*\.)/;
+  if (g43.test(text)) {
+    text = text.replace(g43, (_match, cmd: string) => cmd + 'Z');
+    corrections++;
+  }
+  return { text, corrections };
+}
+
+/**
  * 保守修复圆弧行中被读成裸数字的中心地址：
  *   “G03 X90. Y10. 10. J10.”  → I0. （I 被读成 1）
  *   “G03 X0. Y50. 110. J-10.” → I10.
- * 仅在 G2/G3 行、已有 X/Y、I 或 J 恰好缺一个、且裸数字以 1 开头并剩余部分仍能构成数值时生效。
+ * 仅在 G2/G3 行、I 或 J 恰好缺一个、且裸数字以 1 开头并剩余部分仍能构成数值时生效。
  * 不触碰任何已经带地址字母的词；非圆弧行或 I/J 都齐全时一律不动。
  */
 function repairArcCenters(tokens: string[], bareNumbers: string[]): { tokens: string[]; fixed: number } {
   const isArc = tokens.some((t) => /^G0?[23](?:\.\d+)?$/.test(t));
   if (!isArc) return { tokens, fixed: 0 };
-  if (!tokens.some((t) => t.startsWith('X') || t.startsWith('Y'))) return { tokens, fixed: 0 };
   let target: 'I' | 'J' | null = null;
   if (!tokens.some((t) => t.startsWith('I'))) target = 'I';
   else if (!tokens.some((t) => t.startsWith('J'))) target = 'J';
@@ -332,8 +355,14 @@ function repairArcCenters(tokens: string[], bareNumbers: string[]): { tokens: st
   const out = tokens.slice();
   if (target === 'I') {
     const jIndex = out.findIndex((t) => t.startsWith('J'));
-    if (jIndex >= 0) out.splice(jIndex, 0, token);
-    else out.push(token);
+    if (jIndex >= 0) {
+      out.splice(jIndex, 0, token);
+    } else {
+      // 无 J 时（如整圆 G02 I14.3 F700.）把补回的 I 放在 F/M/S 之前，保持常见代码顺序。
+      const feedIndex = out.findIndex((t) => /^[FSM]/.test(t));
+      if (feedIndex >= 0) out.splice(feedIndex, 0, token);
+      else out.push(token);
+    }
   } else {
     out.push(token);
   }
@@ -401,7 +430,7 @@ export function cleanOcrLine(rawLine: string, tesseractConfidence?: number): Cle
   if (body.startsWith('/') && body.length > 1) { blockSkip = true; body = body.slice(1); }
   const withoutEob = body.replace(/[*!%]+$/g, '');
   if (spacedCode.startsWith('/')) spacedCode = spacedCode.slice(1);
-  const spacedBody = spacedCode.replace(/[*!%]+$/g, '').trim();
+  let spacedBody = spacedCode.replace(/[*!%]+$/g, '').trim();
   const commentSuffix = comments.length ? comments.map((c) => ` (${c})`).join('') : '';
 
   // 1) 独立百分号 / 程序结束标记
@@ -488,8 +517,11 @@ export function cleanOcrLine(rawLine: string, tesseractConfidence?: number): Cle
       return { ...baseResult, noiseOnly: true };
     }
   } else if (spacedBody) {
+    const repaired = repairAddressConfusions(spacedBody);
+    spacedBody = repaired.text;
+    corrections += repaired.corrections;
     const scanned = tokenizeBlock(spacedBody);
-    corrections = scanned.corrections;
+    corrections += scanned.corrections;
     droppedTokens = scanned.dropped;
     if (scanned.tokens.length) {
       const repaired = repairArcCenters(scanned.tokens, scanned.bareNumbers);

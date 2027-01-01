@@ -1,11 +1,16 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { fileURLToPath } from 'node:url';
+
+// 使用 external-wasm 版 onnxruntime-web：wasm 从 public/ocr/ppu/ort 自托管，
+// 避免 Vite 把同一份 14.8 MB wasm 再打进 assets 造成重复。
+const ortWasmEntry = fileURLToPath(new URL('./node_modules/onnxruntime-web/dist/ort.wasm.min.mjs', import.meta.url));
 
 /**
  * 刀路速览 / Toolpath Lens 构建配置。
  * - base 可由 VITE_BASE 指定，GitHub Pages 使用 `/toolpath-lens/`。
- * - OCR 的 worker / wasm / 模型都是 public/ocr 下的静态文件，由 Tesseract.js 按 URL 懒加载，
+ * - OCR 的 worker / wasm / 模型都是 public/ocr 下的静态文件，由 Tesseract.js 与 PP-OCR 按 URL 懒加载，
  *   不经过 Vite 的模块打包；Workbox 只是把它们作为静态资源预缓存。
  */
 export default defineConfig(({ mode }) => {
@@ -15,6 +20,10 @@ export default defineConfig(({ mode }) => {
 
   return {
     base,
+    resolve: {
+      // PPU PaddleOCR runs with the WASM-only ONNX Runtime; WebGPU is not used.
+      alias: [{ find: /^onnxruntime-web$/, replacement: ortWasmEntry }],
+    },
     plugins: [
       react(),
       VitePWA({
@@ -55,9 +64,9 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           // 应用壳、字体、图标以及 public/ocr 下的本地 OCR 运行库和模型全部预缓存。
-          globPatterns: ['**/*.{js,css,html,svg,png,ico,woff,woff2,ttf,json,wasm,gz,txt}'],
+          globPatterns: ['**/*.{js,mjs,css,html,svg,png,ico,woff,woff2,ttf,json,wasm,gz,txt,ort}'],
           globIgnores: ['**/*.map', '**/ocr/core/LICENSE'],
-          // 单个预缓存文件上限；本地 OCR core 约 4–5 MB，eng 模型约 3 MB。
+          // 单个预缓存文件上限；PP-OCR 的 WASM 运行时约 14.8 MB，模型约 8 MB。
           maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
           cleanupOutdatedCaches: true,
           clientsClaim: true,

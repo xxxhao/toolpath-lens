@@ -16,15 +16,15 @@
 
 车间里经常只拿到一段程序、一张屏幕照片或同事发来的 `.nc` 文件，却要回到电脑前才能看刀路、查语法。刀路速览把这条路径缩短到一部手机：**拍下程序段或直接编辑 → 本机识别与校对 → 生成刀路并分段回放 → 保存到本地文件库**。识别和刀路计算都在浏览器内完成，不调用云端 AI，也不上传程序或照片。
 
-## 功能一览（0.2.0）
+## 功能一览（0.3.0）
 
 | 模块 | 能力 |
 | --- | --- |
-| 离线 PWA | 可安装到主屏幕；应用壳、字体、图标和本地 OCR 运行库由 Service Worker 预缓存，首次安装后断网也能使用 |
+| 离线 PWA | 可安装到主屏幕；应用壳、字体、图标和双本地 OCR 引擎（Tesseract + PP-OCR 模型与 ONNX Runtime WASM）由 Service Worker 预缓存，首次安装后断网也能使用；完整离线缓存约 50 MB |
 | 安装入口 | 顶部琥珀色「安装」按钮 + 文件页安装卡片；按 Android、iPhone / iPad、桌面和微信 / QQ 内置浏览器给出逐步指引，支持时直接调起浏览器原生安装；浏览器安装无需 APK 或应用商店 |
-| Android APK | 原生 WebView 离线壳，内置页面、字体、图标、示例图、OCR worker/WASM 与英文模型；支持系统相册/拍照选择、手动截取识别区域、文件导入与导出到 `下载/ToolpathLens`；从 GitHub Releases 直接下载安装（Android 10+） |
+| Android APK | 原生 WebView 离线壳，内置页面、字体、图标、示例图、Tesseract 与 PP-OCR 模型/WASM；支持系统相册/拍照选择、手动截取识别区域、文件导入与导出到 `下载/ToolpathLens`；从 GitHub Releases 直接下载安装（Android 10+） |
 | 程序编辑器 | 面向触屏的代码编辑器：行号、G 代码语法高亮、示例程序、粘贴/文件导入、导出与本地文件库 |
-| 本地 OCR | 调用 Tesseract.js（WebAssembly）在本机识别程序单和屏幕照片；相册、拍照或示例选图后可**手动框选/裁剪**识别区域（拖动四角、边缘或框内移动，支持整张识别与再次截取）；小图智能放大、自动灰度、对比度拉伸、纠偏、自适应二值化与反相选项；清洗常见 OCR 字符混淆并标记低置信度行；**结果先进入校对区，不会未经确认直接替换程序** |
+| 本地 OCR | **Tesseract.js 7 + PP-OCR 双引擎均在本机运行**：先由 Tesseract 识别；置信度低（如在点阵机床屏幕上）时自动启用本地 PP-OCR 增强复核（深色屏幕用 PP-OCRv5 English 专用模型，浅色程序单用 PP-OCRv6 tiny），按行覆盖与清洗质量择优；PP-OCR 文本框按视觉行重新合并，自动过滤标题栏/状态栏。相册、拍照或示例选图后可**手动框选/裁剪**（拖动四角、边缘或框内移动，整张识别与再次截取）；自动灰度、对比度拉伸、鲁棒纠偏、可选二值化/反相；清洗 `O/0`、`I/1`、`S/5` 等混淆并修复 `G91` 被读成 `691`、`G43` 后 Z 被读成 7/2 等点阵字体误读；**结果先进入校对区，不会未经确认直接替换程序** |
 | 机床方言 | 发那科 Fanuc、马扎克 Mazak（EIA/ISO）、大隈 Okuma OSP、兄弟 Brother 的常用铣削 G 代码子集；支持自动识别并显示判断依据 |
 | 刀路模拟 | 解析定位/直线/圆弧插补、平面选择、公英制、绝对/增量、工件坐标系、常见钻孔/攻丝循环与同一文件内的 O 字子程序；输出逐段刀路与行程/时长统计 |
 | 可视化与回放 | 3D 轨道视角与 XY / XZ / YZ 正交视图；快速移动、切削、圆弧和固定循环分层显示；播放/暂停、倍率调整、拖动时间轴、刀具位置与行号联动 |
@@ -45,7 +45,7 @@
 </p>
 <p align="center"><sub>真实渲染截图：桌面工作台 · 程序编辑 · 刀路回放 · 手动截取 · 本地 OCR 校对 · 安装到主屏幕指引（使用内置示例）</sub></p>
 
-> 示例说明：对内置程序单示例，本机 OCR 约 1 秒输出 21 行完整程序（本机实测置信度 77%，两条低置信度提示的文字实际正确）。重建该示例图可运行 `python scripts/make_sample_image.py`（需要 Pillow 和本机等宽粗体字体）。真实手机拍摄受光照、反光、字体和抖动影响，必须按界面提示校对后再使用。
+> 示例说明：对内置程序单示例，Tesseract 本地 OCR 约 1 秒输出 21 行完整程序（本机实测置信度 77%，两条低置信度提示的文字实际正确）。对阴影、低对比度、小字或点阵机床屏幕照片，应用会自动改用本地 PP-OCR 增强引擎复核；真实手机拍摄受光照、反光、字体和抖动影响，仍必须按界面提示校对后再使用。重建该示例图可运行 `python scripts/make_sample_image.py`（需要 Pillow 和本机等宽粗体字体）。
 
 ## 快速开始
 
@@ -57,7 +57,7 @@ npm run dev
 ```
 
 - 开发服务器默认监听局域网（`vite.config.ts` 中 `server.host: true`），终端会输出 `Local` 和 `Network` 地址；手机连接同一 Wi-Fi 后访问 `http://<电脑局域网IP>:5173` 即可预览界面。
-- `predev` 会自动运行 `scripts/setup-ocr-assets.mjs`，把 OCR worker、WASM 内核与英文模型从 `node_modules` 复制到 `public/ocr/`。也可手动执行 `npm run setup:ocr`。该目录是生成物，已被 `.gitignore` 忽略。
+- `predev` 会自动运行 `scripts/setup-ocr-assets.mjs`，把 Tesseract 的 worker/WASM 内核/英文模型复制到 `public/ocr/`，并准备 PP-OCR 模型与 ONNX Runtime WASM。首次运行会从 hf-mirror / GitHub 下载约 19 MB 的 PP-OCR 模型到 `.cache/ocr-ppu/`（之后复用缓存）。也可手动执行 `npm run setup:ocr`。`public/ocr/` 与 `.cache/` 是生成物，已被 `.gitignore` 忽略。
 - **仅用局域网 HTTP 不能安装 PWA 或启用 Service Worker**：浏览器要求 HTTPS 或 `localhost`。要在手机上完整验证安装与离线，请使用已部署的 GitHub Pages HTTPS 地址，或为本地预览配置受信任的 HTTPS。
 
 生产构建与本地预览：
@@ -77,7 +77,7 @@ npm run preview
 
 1. 用手机 **Chrome** 或 **Safari** 打开 `https://xxxhao.github.io/toolpath-lens/`，保持联网完成首次加载。**不要在微信 / QQ 等内置浏览器中直接安装**；如果已经在那里打开，请点右上角「···」→「在浏览器打开」，或复制页面里的安装地址到系统浏览器。
 2. 点页面顶部琥珀色的 **「安装」** 按钮（电脑上是「安装 App」）：如果浏览器已就绪，会看到 **「一键安装到主屏」**，按系统弹窗确认即可；否则弹层会按设备显示步骤。**Android**：浏览器右上角「⋮」→「安装应用」或「添加到主屏幕」；**iPhone / iPad**：Safari 底部「分享」→「添加到主屏幕」→「添加」。
-3. 首次在线加载（安装 PWA 时）会下载页面资源以及本地 OCR 的 worker、WASM 内核与 `eng.traineddata.gz`，并把它们放进离线缓存；即使不安装，首次进行识别时也会按需下载这些文件。请在联网状态完成一次加载/安装，并在识图页确认引擎就绪后再断网测试。
+3. 首次在线加载（安装 PWA 时）会预缓存页面资源以及两个本地 OCR 引擎的全部资源（Tesseract worker/WASM/英文模型 + PP-OCR 模型 + ONNX Runtime WASM，约 50 MB），之后断网也可完成普通识别和 PP-OCR 增强复核。请在联网状态完成一次加载/安装后再断网测试。
 4. 之后可从主屏幕启动；长按或快捷方式“**拍照识程序**”会打开 `?tab=ocr`。
 5. 应用采用 `autoUpdate` 更新策略；有新版本时会自动接管缓存，必要时重新加载页面。
 
@@ -89,12 +89,12 @@ npm run preview
 
 不想走“浏览器添加到主屏幕”？可以直接下载安装 APK：
 
-- **下载**：[toolpath-lens-v0.2.0-android.apk](https://github.com/xxxhao/toolpath-lens/releases/download/v0.2.0/toolpath-lens-v0.2.0-android.apk)（8,503,703 字节，约 8.1 MB，要求 **Android 10 / API 29 及以上**）
-- **校验**：SHA-256 `45C7A67C96FEADFFA05A59AF657AA2287D5B2779D9DBB85870EFEDF944E9716A`；包名 `io.github.xxxhao.toolpathlens`，版本 0.2.0（versionCode 2），APK v2 签名。
-- **安装**：把 APK 下载到手机 → 用文件管理器打开 → 如系统提示“未知来源 / 安装未知应用”，允许当前文件管理器或浏览器安装 → 确认安装。首次打开即可完全离线使用（页面、字体、OCR worker/WASM 与英文模型都已打包）。
-- **功能**：系统相册选择、拍照、选图后手动截取识别区域、文件导入、程序库、本地 OCR、刀路模拟与回放；点“导出”会保存 `.nc` 到 `下载/ToolpathLens/`。
+- **下载**：[toolpath-lens-v0.3.0-android.apk](https://github.com/xxxhao/toolpath-lens/releases/download/v0.3.0/toolpath-lens-v0.3.0-android.apk)（29,986,608 字节，约 28.6 MB，要求 **Android 10 / API 29 及以上**）
+- **校验**：SHA-256 `D0477ABD6663B541C8D041127B3905251EECF6439245EFEEBD4496A3E9C299A6`；包名 `io.github.xxxhao.toolpathlens`，版本 0.3.0（versionCode 3），APK v2 签名。
+- **安装**：把 APK 下载到手机 → 用文件管理器打开 → 如系统提示“未知来源 / 安装未知应用”，允许当前文件管理器或浏览器安装 → 确认安装。首次打开即可完全离线使用（页面、字体、Tesseract 与 PP-OCR 模型/ONNX Runtime WASM 都已打包）。
+- **功能**：系统相册选择、拍照、选图后手动截取识别区域、Tesseract + PP-OCR 双本地 OCR 引擎、文件导入、程序库、刀路模拟与回放；点“导出”会保存 `.nc` 到 `下载/ToolpathLens/`。
 - **源码与构建**：Android WebView 壳位于 `android/`，构建说明见 [android/README.md](android/README.md)。
-- **验证说明**：APK 已完成构建、v2 签名、资源结构与包内容校验，并在 Android 14（API 34）Google Play x86_64 模拟器中通过 ApkStart 实际安装运行，验证了启动、本地 OCR 示例（77% / 21 行）、相册选图后手动拖动截取并重新识别、原生导出 `.nc` 到 `下载/ToolpathLens/`。模拟器未配置摄像头，**拍照识别链路尚未实测**；如相册、拍照、截取或导出在你的机型上异常，请到 GitHub Issues 反馈机型和 Android 版本。
+- **验证说明**：APK 已完成构建、v2 签名、资源结构与包内容校验，并在 Android 14（API 34）Google Play x86_64 模拟器中通过 ApkStart 实际安装运行，验证了启动、本地 OCR 示例、相册选图后手动拖动截取并重新识别、**真实马扎克机床屏幕照片自动触发 PP-OCR 增强引擎（11 行、88% 置信度、约 3.1 秒）**，以及原生导出 `.nc` 到 `下载/ToolpathLens/`。模拟器未配置摄像头，**拍照识别链路尚未实测**；如相册、拍照、截取或导出在你的机型上异常，请到 GitHub Issues 反馈机型和 Android 版本。
 
 
 ## 使用流程
@@ -107,9 +107,9 @@ npm run preview
 
 ## 支持的机床与语法范围
 
-> 下表描述 **0.2.0 的覆盖范围**（以 `MACHINE_PROFILES` 与回归测试为准）。刀路速览只实现常用的铣削 EIA/ISO 子集，不是任何控制器手册的完整替代。遇到未实现的 G/M 代码，模拟器会以诊断信息提示，而不是假装计算了它。
+> 下表描述 **0.3.0 的覆盖范围**（以 `MACHINE_PROFILES` 与回归测试为准）。刀路速览只实现常用的铣削 EIA/ISO 子集，不是任何控制器手册的完整替代。遇到未实现的 G/M 代码，模拟器会以诊断信息提示，而不是假装计算了它。
 
-| 机床 / 控制器 | 典型识别线索 | 0.1.0 覆盖要点 |
+| 机床 / 控制器 | 典型识别线索 | 0.3.0 覆盖要点 |
 | --- | --- | --- |
 | **发那科 Fanuc** 0i / 31i 常用 ISO | `%`、`Oxxxx`、程序注释、`G54`、`M98 Pxxxx` | 常用铣削 ISO/EIA 子集：`G0–G3`、`G17–G19`、`G20/G21`、`G90/G91`；`G28/G30`、`G53`、`G54–G59`、`G54.1 Pn`（扩展坐标，默认偏置 0 并给出提示）、`G52` 局部坐标、`G50/G51` 缩放（近似，按程序原点）；`G73/G74/G76` 及 `G81–G89` 常用固定循环与 `G80/G98/G99`；同一文本内 O 字子程序（`M98/M198/M99`）；`G43/G49` 只记录，`G41/G42` 不做几何偏置 |
 | **马扎克 Mazak** EIA/ISO | `MAZAK` / `SMOOTH` / `MAZATROL` 注释线索、与 Fanuc 接近的 ISO 代码 | 适用于 Smooth / Matrix 等系统的 **EIA/ISO 程序**（如后置输出的 G 代码）：`G54–G59` 工件坐标、`G43/G49`、`M98/M99`、`G73/G81–G89` 固定循环、`G50/G51` 缩放（近似）；`M198` 等外部子程序需先合并到同一文本再模拟；`MAZATROL` 会话式程序只产生警告，不解析 |
@@ -157,7 +157,7 @@ npm run preview
 | 编辑器 | CodeMirror 6 + 自定义 G 代码高亮 |
 | 解析与模拟 | 纯 TypeScript 内核（`src/core/`），无网络与 DOM 依赖，可单独测试 |
 | 刀路绘制 | Canvas 2D 自研投影与交互（`src/components/ToolpathViewer.tsx`） |
-| 本地 OCR | Tesseract.js 7（WASM、LSTM-only，英文 `best_int` 量化模型）、自研图像增强、分辨率适配与 G 代码语法清洗 |
+| 本地 OCR | Tesseract.js 7（WASM、LSTM-only，英文 `best_int` 量化模型）+ PP-OCR 增强引擎（ppu-paddle-ocr 6 + onnxruntime-web WASM-only，PP-OCRv5 English / PP-OCRv6 tiny 模型）；自研图像增强、文本行合并、G 代码语法清洗与质量择优调度 |
 | PWA | vite-plugin-pwa 2（Workbox `generateSW`）、Web App Manifest、离线预缓存 |
 | Android 壳 | 原生 WebView + `shouldInterceptRequest` 资源映射、`WebChromeClient` 相册/拍照、`ToolpathNative` 导出桥；Gradle 8.7 / AGP 8.6.1 / JDK 17 |
 | 测试与交付 | Vitest、Playwright Core（本机 Chrome 验证与图标渲染）、GitHub Pages 在线演示（`gh-pages` 分支） |
@@ -170,21 +170,21 @@ npm run preview
 .
 ├─ src/
 │  ├─ core/          # 机床方言、G 代码解析、刀路模拟、示例程序
-│  ├─ ocr/           # 图像预处理、Tesseract.js 调用、OCR 文本清洗
+│  ├─ ocr/           # 图像预处理、Tesseract.js / PP-OCR 双引擎调度、OCR 文本清洗
 │  ├─ components/    # 代码编辑器、刀路视图/回放、文件库、设置等界面
 │  ├─ lib/           # 本地存储、播放时间轴与格式化工具
 │  └─ App.tsx        # 页面编排与工作流状态（具体入口随实现更新）
 ├─ android/         # Android 离线 WebView 壳源码与 Gradle 配置（APK 构建产物、assets 与签名不入库）
 ├─ public/
 │  ├─ icons/         # favicon 与 PWA 图标（可复现生成）
-│  └─ ocr/           # 生成物，不提交：worker / core / lang 模型
+│  └─ ocr/           # 生成物，不提交：Tesseract worker/core/lang、PP-OCR 模型与 ONNX Runtime WASM
 ├─ scripts/
-│  ├─ setup-ocr-assets.mjs   # 复制本地 OCR worker / WASM / 语言模型
+│  ├─ setup-ocr-assets.mjs   # 准备 Tesseract 与 PP-OCR 模型/WASM（首次下载到 .cache/ocr-ppu）
 │  ├─ generate-icons.mjs     # 生成品牌 SVG/PNG 图标
 │  ├─ make_sample_image.py   # 重建 OCR 示例程序单
 │  ├─ prepare-android-assets.mjs # 为 APK 准备内置 Web/OCR 资源（相对 base + 关闭 PWA）
 │  └─ e2e-smoke.mjs          # 桌面/手机/OCR/离线 PWA/安装流程冒烟测试
-├─ tests/           # 核心 79 项 + OCR 56 项（共 135 项）单元测试
+├─ tests/           # 核心 79 项 + OCR 69 项（共 148 项）单元测试
 ├─ docs/            # 架构、路线图、README 截图（docs/screenshots）
 ├─ .github/         # Issue / PR 模板与仓库治理
 └─ vite.config.ts   # Vite + PWA/Workbox 配置，支持 VITE_BASE
@@ -201,7 +201,7 @@ npm run e2e           # 自动构建生产包，并用本机 Chrome/Edge 跑桌�
 npm run icons         # 重新生成品牌图标（需要本机 Chrome/Edge，或设置 CHROME_PATH）
 ```
 
-`npm run e2e` 需要本机 Chrome、Edge 或 Chromium；不在默认路径时设置 `CHROME_PATH`。脚本生成测试截图到 `test-results/e2e/`。当前自动化覆盖：桌面工作台与画布渲染、手机四页导航、设置与偏置、回放进度、诊断跳转、四种方言示例、导入/导出/删除/持久化、相册按钮调起原生文件选择器、手动截取弹层拖动/重新截取/取消保留结果、本地 OCR、Service Worker 离线重载与离线裁剪 OCR、安装入口/Android 与 iPhone 指引以及 `beforeinstallprompt` 一键安装。
+`npm run e2e` 需要本机 Chrome、Edge 或 Chromium；不在默认路径时设置 `CHROME_PATH`。脚本生成测试截图到 `test-results/e2e/`。当前自动化覆盖：桌面工作台与画布渲染、手机四页导航、设置与偏置、回放进度、诊断跳转、四种方言示例、导入/导出/删除/持久化、相册按钮调起原生文件选择器、手动截取弹层拖动/重新截取/取消保留结果、本地 OCR、低置信度照片自动触发 PP-OCR 增强（在线与 Service Worker 离线）、Service Worker 离线重载与离线裁剪 OCR、安装入口/Android 与 iPhone 指引以及 `beforeinstallprompt` 一键安装。
 
 贡献前请至少保证 `test:run` 与 `build` 通过。
 
@@ -229,4 +229,4 @@ npm run icons         # 重新生成品牌图标（需要本机 Chrome/Edge，�
 
 ## 致谢
 
-感谢 [Tesseract.js](https://github.com/naptha/tesseract.js)（本地 OCR 与语言模型）、[CodeMirror](https://codemirror.net/)（编辑器）、[Vite](https://vite.dev/)（构建与 PWA 插件）、[React](https://react.dev/)（界面）、[Lucide](https://lucide.dev/)（图标），以及 Workbox、Manrope 与 JetBrains Mono。没有这些开源工作，这个移动端实验不可能实现。
+感谢 [Tesseract.js](https://github.com/naptha/tesseract.js)（本地 OCR 与语言模型）、[PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR)（PP-OCR 模型，Apache-2.0）、[ppu-paddle-ocr](https://github.com/PT-Perkasa-Pilar-Utama/ppu-paddle-ocr)（浏览器/多端 PaddleOCR SDK，MIT）、[ONNX Runtime](https://onnxruntime.ai/)（WASM 推理）、[CodeMirror](https://codemirror.net/)（编辑器）、[Vite](https://vite.dev/)（构建与 PWA 插件）、[React](https://react.dev/)（界面）、[Lucide](https://lucide.dev/)（图标），以及 Workbox、Manrope 与 JetBrains Mono。没有这些开源工作，这个移动端实验不可能实现。

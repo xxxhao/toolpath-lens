@@ -127,3 +127,38 @@ describe('sauvolaBinarize', () => {
     expect(Array.from(out).every((v) => v === 255)).toBe(true);
   });
 });
+
+describe('estimateSkewAngle · 密集点阵与抗噪', () => {
+  it('大图密集倾斜文字仍能识别约 8° 纠偏角（不被采样混叠清零）', () => {
+    const width = 1400;
+    const height = 1000;
+    const gray = new Uint8ClampedArray(width * height).fill(245);
+    const tan = Math.tan((8 * Math.PI) / 180);
+    const cx = width / 2;
+    for (let line = 0; line < 12; line++) {
+      const base = 170 + line * 62;
+      for (let x = 60; x < width - 60; x++) {
+        const yc = base - tan * (x - cx);
+        for (let dy = -2; dy <= 2; dy++) {
+          const y = Math.round(yc) + dy;
+          if (y >= 0 && y < height) gray[y * width + x] = 20;
+        }
+      }
+    }
+    const angle = estimateSkewAngle(gray, width, height, 10);
+    expect(angle).toBeGreaterThan(6.2);
+    expect(angle).toBeLessThan(9.5);
+  });
+
+  it('随机噪声与低对比度波动不会误判为倾斜', () => {
+    const width = 640;
+    const height = 480;
+    const gray = new Uint8ClampedArray(width * height);
+    let seed = 123456789;
+    for (let i = 0; i < gray.length; i++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      gray[i] = (seed >>> 24) & 255;
+    }
+    expect(estimateSkewAngle(gray, width, height, 10)).toBe(0);
+  });
+});

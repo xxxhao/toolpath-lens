@@ -6,6 +6,21 @@
 
 暂无。
 
+## [0.3.0] - 2027-01-01
+
+### Added
+
+- 识图页新增本地 **PP-OCR 增强引擎**（`ppu-paddle-ocr` + `onnxruntime-web` WASM-only）：Tesseract 置信度低于阈值或结果残缺时自动复核；深色机床屏幕/点阵字体使用 PP-OCRv5 English mobile，浅色程序单使用 PP-OCRv6 tiny；模型与运行时随 PWA/APK 离线打包；
+- PP-OCR 文本框按视觉行重新合并，自动过滤标题栏、百分比与中文状态提示等界面噪声；结果卡显示本次使用的本地引擎；
+- E2E 覆盖低置信度照片自动触发 PP-OCR 增强的在线与 Service Worker 离线流程；
+
+### Fixed
+
+- 修复自动纠偏：旧实现的网格采样会与点阵笔画周期混叠，且低对比度阴影图会被误判为大幅倾斜（曾把正常程序单误转 10°）；改为墨迹像素蓄水池均匀抽样 + 投影提升阈值；
+- 增强点阵屏幕 G 代码清洗：修复 `G91` 被读成 `691`、`G43/G44` 后 Z 被读成 7/2、整圆缺少 X/Y 时 I 地址丢失，以及 `×→X`、`￥→Y` 等符号归一化；
+- 修复增强复核启动后纠偏计数被覆盖的问题；
+- Android 版本更新为 0.3.0（versionCode 3），内置 Tesseract + PP-OCR 双引擎离线资源。
+
 ## [0.2.0] - 2027-01-01
 
 ### Added
@@ -45,6 +60,7 @@
 - OCR 对倾斜、反光、低分辨率照片的准确率有限，必须人工校对；
 - 首次加载需要联网下载 PWA 与 OCR 资源，之后可离线使用。
 
-[Unreleased]: https://github.com/xxxhao/toolpath-lens/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/xxxhao/toolpath-lens/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/xxxhao/toolpath-lens/releases/tag/v0.3.0
 [0.2.0]: https://github.com/xxxhao/toolpath-lens/releases/tag/v0.2.0
 [0.1.0]: https://github.com/xxxhao/toolpath-lens/releases/tag/v0.1.0

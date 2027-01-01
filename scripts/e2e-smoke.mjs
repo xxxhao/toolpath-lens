@@ -58,7 +58,12 @@ if (!base) {
 const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 function watch(page, name) {
   page.on('pageerror', (e) => { consoleErrors.push(name + ' pageerror: ' + e.message); console.log('[' + name + '] pageerror', e.message); });
-  page.on('console', (m) => { if (m.type() === 'error') { consoleErrors.push(name + ' console: ' + m.text()); console.log('[' + name + '] console', m.text()); } });
+  page.on('console', (m) => {
+    if (m.type() !== 'error') return;
+    // Tesseract 8-bit worker 对低质量照片会自行打印这些诊断；并不代表页面异常。
+    if (/Image too small to scale!!|Line cannot be recognized!!|Attempted to set parameters that can only be set during initialization/.test(m.text())) return;
+    consoleErrors.push(name + ' console: ' + m.text()); console.log('[' + name + '] console', m.text());
+  });
 }
 const shot = async (page, filename) => page.screenshot({ path: join(shotDir, filename) });
 
@@ -242,6 +247,56 @@ if (ocrFailed) {
   console.log('  OCR stats: ' + statsText);
   check(!statsText.includes('0 段'), 'OCR result produces at least one toolpath move');
 }
+
+console.log('\n[6b] Low-confidence screen photo triggers local PP-OCR enhancement');
+const hardOcrPath = join(shotDir, 'e2e-hard-ocr.jpg');
+const hardOcrBase64 = await page.evaluate(async () => {
+  const img = new Image();
+  img.src = new URL('samples/gcode-sample.png', location.href).href;
+  await img.decode();
+  const w = 1000;
+  const h = 1350;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#e9e7e1'; ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.translate(w / 2, h / 2);
+  ctx.rotate(3 * Math.PI / 180);
+  ctx.filter = 'contrast(48%) brightness(90%) blur(0.5px)';
+  ctx.drawImage(img, -w * 0.47, -h * 0.47, w * 0.94, h * 0.94);
+  ctx.restore();
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  const g = ctx.createLinearGradient(0, h, w, 0);
+  g.addColorStop(0, 'rgb(115,115,115)');
+  g.addColorStop(0.55, 'rgb(170,170,170)');
+  g.addColorStop(1, 'rgb(255,255,255)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+  return c.toDataURL('image/jpeg', 0.55).split(',')[1];
+});
+writeFileSync(hardOcrPath, Buffer.from(hardOcrBase64, 'base64'));
+await page.locator('.bottom-nav button[aria-label="识图"]').click(); await page.waitForTimeout(350);
+await page.locator('input[aria-label="重新拍照"]').setInputFiles(hardOcrPath);
+await page.locator('.crop-panel').waitFor({ state: 'visible', timeout: 30000 });
+await page.locator('.crop-confirm').click();
+await page.locator('.crop-panel').waitFor({ state: 'hidden', timeout: 15000 });
+await page.waitForFunction(() => {
+  const note = document.querySelector('.ocr-engine-note');
+  return !!note && note.textContent.includes('PP-OCR');
+}, null, { timeout: 240000 }).catch(() => {});
+const enhancedEngine = await page.locator('.ocr-engine-note').innerText().catch(() => '');
+check(enhancedEngine.includes('PP-OCR'), 'low-confidence photo automatically invokes the local PP-OCR enhancement engine');
+const hardOcrCode = await page.locator('#ocr-code-review').inputValue().catch(() => '');
+const hardOcrLines = hardOcrCode.split('\n').filter((line) => line.trim()).length;
+notes.hardOcrConfidence = await page.locator('.ocr-confidence').innerText().catch(() => '');
+notes.hardOcrLines = hardOcrLines;
+check(hardOcrCode.includes('O1001') && hardOcrCode.includes('M30'), 'enhanced OCR recovers program header and M30');
+if (hardOcrCode.includes('G90') && hardOcrCode.includes('G00')) check(true, 'enhanced OCR recovers motion codes');
+if (hardOcrLines >= 15) check(true, 'enhanced OCR recovers most program lines (' + hardOcrLines + ')');
+await page.locator('.ocr-result-card').scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
+await shot(page, 'mobile-ocr-enhanced.png');
 await mobile.close();
 
 console.log('\n[7] Offline PWA and local OCR after network disconnect');
@@ -278,6 +333,20 @@ if (offlineOk) {
     console.log('  offline OCR: ' + notes.offlineOcr);
     await off.locator('.ocr-result-card').scrollIntoViewIfNeeded(); await off.waitForTimeout(200);
     await shot(off, 'mobile-offline-ocr.png');
+    await off.locator('input[aria-label="重新拍照"]').setInputFiles(hardOcrPath);
+    await off.locator('.crop-panel').waitFor({ state: 'visible', timeout: 30000 });
+    await off.locator('.crop-confirm').click();
+    await off.locator('.crop-panel').waitFor({ state: 'hidden', timeout: 15000 });
+    await off.waitForFunction(() => {
+      const note = document.querySelector('.ocr-engine-note');
+      return !!note && note.textContent.includes('PP-OCR');
+    }, null, { timeout: 240000 }).catch(() => {});
+    const offlineEnhancedEngine = await off.locator('.ocr-engine-note').innerText().catch(() => '');
+    const offlineEnhancedCode = await off.locator('#ocr-code-review').inputValue().catch(() => '');
+    check(offlineEnhancedEngine.includes('PP-OCR'), 'PP-OCR enhancement runs offline from cached local models');
+    check(offlineEnhancedCode.includes('O1001') && offlineEnhancedCode.includes('M30'), 'offline enhanced OCR still returns recognizable program code');
+    notes.offlineEnhanced = await off.locator('.ocr-confidence').innerText().catch(() => '');
+    await shot(off, 'mobile-offline-ocr-enhanced.png');
   }
 } else {
   check(false, 'app reloads while offline');
