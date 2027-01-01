@@ -61,8 +61,6 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
   const [lastRunKey, setLastRunKey] = useState<string | null>(null);
   const [sampleLoading, setSampleLoading] = useState(false);
 
-  const cameraInputRef = useRef<HTMLInputElement | null>(null);
-  const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const runIdRef = useRef(0);
   const sourceUrlRef = useRef<string | null>(null);
@@ -204,26 +202,6 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
 
   return (
     <section className="screen screen-ocr" aria-label="拍照识别 G 代码">
-      <input
-        ref={cameraInputRef}
-        className="ocr-file-input"
-        type="file"
-        accept="image/*"
-        capture="environment"
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={onInputChange}
-      />
-      <input
-        ref={galleryInputRef}
-        className="ocr-file-input"
-        type="file"
-        accept="image/*"
-        tabIndex={-1}
-        aria-hidden="true"
-        onChange={onInputChange}
-      />
-
       <div className="ocr-wrap">
         <header className="ocr-head">
           <div>
@@ -252,12 +230,14 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
                 <h3>拍下程序文字，自动整理成 G 代码</h3>
                 <p>适用于程序单、纸张和机床屏幕。识别、纠偏与清洗全部在手机本地完成，不需要联网调用 AI。</p>
                 <div className="ocr-capture-actions">
-                  <button type="button" className="btn btn-primary ocr-shot-btn" onClick={() => cameraInputRef.current?.click()}>
+                  <label className="btn btn-primary ocr-shot-btn ocr-file-btn">
                     <Camera size={18} /> 拍照识别
-                  </button>
-                  <button type="button" className="btn btn-secondary" onClick={() => galleryInputRef.current?.click()}>
+                    <input className="ocr-file-overlay" type="file" accept="image/*" capture="environment" aria-label="拍照识别程序单" onChange={onInputChange} />
+                  </label>
+                  <label className="btn btn-secondary ocr-file-btn">
                     <Images size={17} /> 从相册选择
-                  </button>
+                    <input className="ocr-file-overlay" type="file" accept="image/*" aria-label="从相册选择程序照片" onChange={onInputChange} />
+                  </label>
                 </div>
                 <button type="button" className="text-btn ocr-sample-btn" onClick={() => void loadSample()} disabled={sampleLoading}>
                   <Sparkles size={14} /> {sampleLoading ? '正在准备示例图片…' : '没有照片？用示例图片体验'}
@@ -322,12 +302,14 @@ export default function OcrScreen({ onApply, onNotify }: OcrScreenProps) {
                       {recognizing ? <RefreshCw size={14} className="spin-icon" /> : <Sparkles size={14} />}
                       {recognizing ? '识别中…' : dirty ? '应用设置并重新识别' : '重新识别'}
                     </button>
-                    <button type="button" className="btn btn-secondary btn-small" onClick={() => cameraInputRef.current?.click()}>
+                    <label className="btn btn-secondary btn-small ocr-file-btn">
                       <Camera size={15} /> 再拍
-                    </button>
-                    <button type="button" className="btn btn-ghost btn-small" onClick={() => galleryInputRef.current?.click()}>
+                      <input className="ocr-file-overlay" type="file" accept="image/*" capture="environment" aria-label="重新拍照" onChange={onInputChange} />
+                    </label>
+                    <label className="btn btn-ghost btn-small ocr-file-btn">
                       <Images size={15} /> 相册
-                    </button>
+                      <input className="ocr-file-overlay" type="file" accept="image/*" aria-label="从相册重新选择" onChange={onInputChange} />
+                    </label>
                   </div>
                 </div>
               </>

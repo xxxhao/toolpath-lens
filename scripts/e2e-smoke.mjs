@@ -188,7 +188,13 @@ check((await page.locator('.program-card').count()) === libraryCount, 'library p
 console.log('\n[6] Local OCR from the sample photo');
 await page.locator('.bottom-nav button[aria-label="识图"]').click(); await page.waitForTimeout(350);
 check(await page.locator('.ocr-empty-card').isVisible(), 'OCR empty state visible');
-await page.locator('.ocr-sample-btn').click();
+const sampleImage = join(root, 'public', 'samples', 'gcode-sample.png');
+const galleryChooserPromise = page.waitForEvent('filechooser', { timeout: 8000 }).catch(() => null);
+await page.locator('.ocr-file-btn').filter({ hasText: '从相册选择' }).click();
+const galleryChooser = await galleryChooserPromise;
+check(Boolean(galleryChooser), 'gallery button opens the native file picker');
+if (galleryChooser) await galleryChooser.setFiles(sampleImage);
+else await page.locator('.ocr-sample-btn').click();
 await page.locator('.ocr-result-card, .ocr-error-card').first().waitFor({ state: 'visible', timeout: 240000 });
 const ocrFailed = (await page.locator('.ocr-error-card').count()) > 0;
 if (ocrFailed) {

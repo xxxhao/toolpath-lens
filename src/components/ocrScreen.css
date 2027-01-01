@@ -1,6 +1,8 @@
 /* OCR capture & review screen */
 .screen-ocr { padding: 0; }
-.ocr-file-input { position: fixed; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.ocr-file-btn { position: relative; overflow: hidden; cursor: pointer; -webkit-user-select: none; user-select: none; }
+.ocr-file-btn:focus-within { outline: 2px solid #63eed8; outline-offset: 2px; }
+.ocr-file-overlay { position: absolute; inset: 0; z-index: 2; display: block; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; font-size: 0; }
 .ocr-wrap { display: flex; flex-direction: column; gap: 12px; max-width: 1220px; margin: 0 auto; padding: 12px 12px 24px; }
 .ocr-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 1px 2px 0; }
 .ocr-head > div { min-width: 0; }

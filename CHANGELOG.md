@@ -10,6 +10,10 @@
 - 设备感知的安装指引：Android Chrome、iPhone / iPad Safari、桌面浏览器以及微信 / QQ 等内置浏览器分别给出步骤与提示，支持复制安装链接、浏览器原生一键安装与已安装状态提示；
 - E2E 冒烟覆盖安装入口、Android / iPhone 指引和 `beforeinstallprompt` 一键安装流程。
 
+### Fixed
+
+- 修复部分手机浏览器中「从相册选择」「相册」无响应：将隐藏输入 + 脚本触发改为覆盖在按钮上的真实文件输入控件，直接由原生文件选择器接管点击。
+
 后续工作请查看 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ## [0.1.0] - 2027-01-01
