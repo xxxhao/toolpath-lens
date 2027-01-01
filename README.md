@@ -21,6 +21,7 @@
 | 模块 | 能力 |
 | --- | --- |
 | 离线 PWA | 可安装到主屏幕；应用壳、字体、图标和本地 OCR 运行库由 Service Worker 预缓存，首次安装后断网也能使用 |
+| 安装入口 | 顶部琥珀色「安装」按钮 + 文件页安装卡片；按 Android、iPhone / iPad、桌面和微信 / QQ 内置浏览器给出逐步指引，支持时直接调起浏览器原生安装；无需 APK 或应用商店 |
 | 程序编辑器 | 面向触屏的代码编辑器：行号、G 代码语法高亮、示例程序、粘贴/文件导入、导出与本地文件库 |
 | 本地 OCR | 调用 Tesseract.js（WebAssembly）在本机识别程序单和屏幕照片；小图智能放大、自动灰度、对比度拉伸、纠偏、自适应二值化与反相选项；清洗常见 OCR 字符混淆并标记低置信度行；**结果先进入校对区，不会未经确认直接替换程序** |
 | 机床方言 | 发那科 Fanuc、马扎克 Mazak（EIA/ISO）、大隈 Okuma OSP、兄弟 Brother 的常用铣削 G 代码子集；支持自动识别并显示判断依据 |
@@ -38,9 +39,9 @@
   <img src="docs/screenshots/mobile-editor.png" alt="手机程序编辑器" width="200" />
   <img src="docs/screenshots/mobile-toolpath.png" alt="手机 3D 刀路回放" width="200" />
   <img src="docs/screenshots/mobile-ocr.png" alt="本地 OCR 识别结果校对" width="200" />
-  <img src="docs/screenshots/mobile-files.png" alt="程序文件库与示例模板" width="200" />
+  <img src="docs/screenshots/mobile-install.png" alt="手机安装指引：添加到主屏幕，无需 APK" width="200" />
 </p>
-<p align="center"><sub>真实渲染截图：桌面工作台 · 程序编辑 · 刀路回放 · 本地 OCR 校对 · 文件库（使用内置示例）</sub></p>
+<p align="center"><sub>真实渲染截图：桌面工作台 · 程序编辑 · 刀路回放 · 本地 OCR 校对 · 安装到主屏幕指引（使用内置示例）</sub></p>
 
 > 示例说明：对内置程序单示例，本机 OCR 约 1 秒输出 21 行完整程序（本机实测置信度 77%，两条低置信度提示的文字实际正确）。重建该示例图可运行 `python scripts/make_sample_image.py`（需要 Pillow 和本机等宽粗体字体）。真实手机拍摄受光照、反光、字体和抖动影响，必须按界面提示校对后再使用。
 
@@ -70,15 +71,17 @@ npm run preview
 
 ## 安装为手机应用与离线使用
 
-1. 先通过 HTTPS（推荐下方的 GitHub Pages 在线地址）或 `localhost` 打开应用，保持在线完成首次加载。
-2. **Android / Chrome**：地址栏菜单或页面安装提示 → “安装应用 / 添加到主屏幕”。**iOS / Safari**：分享按钮 → “添加到主屏幕”。
+> **没有 APK 下载按钮？** 刀路速览是 **PWA（渐进式 Web 应用）**，不在应用商店发布，也不需要下载安装包。线上版的安装入口在页面顶部琥珀色的 **「安装」** 按钮（电脑上显示「安装 App」）；点开后按提示添加到主屏幕即可，装好后有独立图标、全屏界面和离线缓存，用起来和普通 App 一样。
+
+1. 用手机 **Chrome** 或 **Safari** 打开 `https://xxxhao.github.io/toolpath-lens/`，保持联网完成首次加载。**不要在微信 / QQ 等内置浏览器中直接安装**；如果已经在那里打开，请点右上角「···」→「在浏览器打开」，或复制页面里的安装地址到系统浏览器。
+2. 点页面顶部琥珀色的 **「安装」** 按钮（电脑上是「安装 App」）：如果浏览器已就绪，会看到 **「一键安装到主屏」**，按系统弹窗确认即可；否则弹层会按设备显示步骤。**Android**：浏览器右上角「⋮」→「安装应用」或「添加到主屏幕」；**iPhone / iPad**：Safari 底部「分享」→「添加到主屏幕」→「添加」。
 3. 首次在线加载（安装 PWA 时）会下载页面资源以及本地 OCR 的 worker、WASM 内核与 `eng.traineddata.gz`，并把它们放进离线缓存；即使不安装，首次进行识别时也会按需下载这些文件。请在联网状态完成一次加载/安装，并在识图页确认引擎就绪后再断网测试。
 4. 之后可从主屏幕启动；长按或快捷方式“**拍照识程序**”会打开 `?tab=ocr`。
 5. 应用采用 `autoUpdate` 更新策略；有新版本时会自动接管缓存，必要时重新加载页面。
 
 > **离线边界**：没有安装到 PWA 或未完成首次资源加载时，离线不可用；清理站点数据或卸载 PWA 会同时清除离线缓存和本地文件库，请先导出重要程序。
 
-项目已发布到 GitHub Pages，手机可直接访问 `https://xxxhao.github.io/toolpath-lens/` 安装为 PWA。本仓库当前由 `gh-pages` 分支提供静态构建；如后续在具备 `workflow` 权限的账号下补充 `.github/workflows` 的 Pages 工作流，请把仓库 **Settings → Pages** 的 Source 改为 **GitHub Actions**。
+项目已发布到 GitHub Pages，手机可直接访问 `https://xxxhao.github.io/toolpath-lens/`；安装入口就是页面顶部「安装」按钮。GitHub Releases 只提供源码与版本说明，不发布 APK。本仓库当前由 `gh-pages` 分支提供静态构建；如后续在具备 `workflow` 权限的账号下补充 `.github/workflows` 的 Pages 工作流，请把仓库 **Settings → Pages** 的 Source 改为 **GitHub Actions**。
 
 ## 使用流程
 
