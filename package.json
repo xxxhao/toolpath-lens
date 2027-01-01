@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "setup:ocr": "node scripts/setup-ocr-assets.mjs",
     "icons": "node scripts/generate-icons.mjs",
+    "android:assets": "node scripts/prepare-android-assets.mjs",
     "e2e": "node scripts/e2e-smoke.mjs"
   },
   "engines": {

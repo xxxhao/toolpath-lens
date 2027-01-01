@@ -21,6 +21,7 @@ import {
 import { MACHINE_PROFILES, SAMPLES, simulateProgram } from './core';
 import type { SimulationResult, WorkOffsetMap } from './core/types';
 import { machineUiName } from './lib/machines';
+import { getNativeBridge } from './lib/native';
 import CodeEditor, { type CodeEditorHandle } from './components/CodeEditor';
 import FilesScreen from './components/FilesScreen';
 import InstallSheet from './components/InstallSheet';
@@ -163,6 +164,7 @@ export default function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const storageWarnedRef = useRef(false);
+  const nativeBridge = useMemo(() => getNativeBridge(), []);
 
   const showToast = useCallback((message: string, tone: ToastTone = 'info') => {
     setToast({ id: Date.now(), message, tone });
@@ -327,17 +329,27 @@ export default function App() {
   const handleExportProgram = (id: string) => {
     const doc = programs.find((p) => p.id === id);
     if (!doc) return;
+    const fileName = ensureNcName(doc.name);
+    if (nativeBridge) {
+      try {
+        const message = nativeBridge.saveTextFile(fileName, doc.code);
+        showToast(message || `已导出 ${fileName}`, 'ok');
+      } catch {
+        showToast('导出失败，请重试', 'warn');
+      }
+      return;
+    }
     try {
       const blob = new Blob([doc.code], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = ensureNcName(doc.name);
+      a.download = fileName;
       document.body.appendChild(a);
       a.click();
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-      showToast(`已导出 ${a.download}`, 'ok');
+      showToast(`已导出 ${fileName}`, 'ok');
     } catch {
       showToast('导出失败，请检查浏览器下载权限', 'warn');
     }
@@ -459,7 +471,7 @@ export default function App() {
               <ChevronDown size={14} />
             </button>
           )}
-          {!standalone && (
+          {!standalone && !nativeBridge && (
             <button
               type="button"
               className="install-pill"
@@ -563,6 +575,7 @@ export default function App() {
           activeId={activeId}
           canInstall={Boolean(deferredPrompt)}
           isStandalone={standalone}
+          nativeApp={Boolean(nativeBridge)}
           onInstall={() => setInstallSheetOpen(true)}
           onOpenProgram={handleOpenProgram}
           onDeleteProgram={(id) => setConfirmDeleteId(id)}
@@ -620,7 +633,7 @@ export default function App() {
       {settingsOpen && activeDoc && simulation
         ? <SettingsSheet open={settingsOpen} doc={activeDoc} result={simulation} onClose={() => setSettingsOpen(false)} onChange={handleSettingsChange} />
         : null}
-      {installSheetOpen && !standalone
+      {installSheetOpen && !standalone && !nativeBridge
         ? (
           <InstallSheet
             canInstall={Boolean(deferredPrompt)}

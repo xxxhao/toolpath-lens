@@ -10,6 +10,9 @@
 - 设备感知的安装指引：Android Chrome、iPhone / iPad Safari、桌面浏览器以及微信 / QQ 等内置浏览器分别给出步骤与提示，支持复制安装链接、浏览器原生一键安装与已安装状态提示；
 - E2E 冒烟覆盖安装入口、Android / iPhone 指引和 `beforeinstallprompt` 一键安装流程。
 
+- Android 离线 APK：原生 WebView 壳内置前端与 OCR 资源、系统相册/拍照文件选择、原生导出到「下载/ToolpathLens」，APK 作为 GitHub Release 附件分发（Android 10+）；
+- `npm run android:assets`、`android/` 工程说明与构建文档；
+
 ### Fixed
 
 - 修复部分手机浏览器中「从相册选择」「相册」无响应：将隐藏输入 + 脚本触发改为覆盖在按钮上的真实文件输入控件，直接由原生文件选择器接管点击。

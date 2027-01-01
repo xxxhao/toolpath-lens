@@ -21,7 +21,8 @@
 | 模块 | 能力 |
 | --- | --- |
 | 离线 PWA | 可安装到主屏幕；应用壳、字体、图标和本地 OCR 运行库由 Service Worker 预缓存，首次安装后断网也能使用 |
-| 安装入口 | 顶部琥珀色「安装」按钮 + 文件页安装卡片；按 Android、iPhone / iPad、桌面和微信 / QQ 内置浏览器给出逐步指引，支持时直接调起浏览器原生安装；无需 APK 或应用商店 |
+| 安装入口 | 顶部琥珀色「安装」按钮 + 文件页安装卡片；按 Android、iPhone / iPad、桌面和微信 / QQ 内置浏览器给出逐步指引，支持时直接调起浏览器原生安装；浏览器安装无需 APK 或应用商店 |
+| Android APK | 原生 WebView 离线壳，内置页面、字体、图标、示例图、OCR worker/WASM 与英文模型；支持系统相册/拍照选择、文件导入与导出到 `下载/ToolpathLens`；从 GitHub Releases 直接下载安装（Android 10+） |
 | 程序编辑器 | 面向触屏的代码编辑器：行号、G 代码语法高亮、示例程序、粘贴/文件导入、导出与本地文件库 |
 | 本地 OCR | 调用 Tesseract.js（WebAssembly）在本机识别程序单和屏幕照片；小图智能放大、自动灰度、对比度拉伸、纠偏、自适应二值化与反相选项；清洗常见 OCR 字符混淆并标记低置信度行；**结果先进入校对区，不会未经确认直接替换程序** |
 | 机床方言 | 发那科 Fanuc、马扎克 Mazak（EIA/ISO）、大隈 Okuma OSP、兄弟 Brother 的常用铣削 G 代码子集；支持自动识别并显示判断依据 |
@@ -39,7 +40,7 @@
   <img src="docs/screenshots/mobile-editor.png" alt="手机程序编辑器" width="200" />
   <img src="docs/screenshots/mobile-toolpath.png" alt="手机 3D 刀路回放" width="200" />
   <img src="docs/screenshots/mobile-ocr.png" alt="本地 OCR 识别结果校对" width="200" />
-  <img src="docs/screenshots/mobile-install.png" alt="手机安装指引：添加到主屏幕，无需 APK" width="200" />
+  <img src="docs/screenshots/mobile-install.png" alt="手机安装指引：添加到主屏幕（也可从 Releases 下载 Android APK）" width="200" />
 </p>
 <p align="center"><sub>真实渲染截图：桌面工作台 · 程序编辑 · 刀路回放 · 本地 OCR 校对 · 安装到主屏幕指引（使用内置示例）</sub></p>
 
@@ -71,7 +72,7 @@ npm run preview
 
 ## 安装为手机应用与离线使用
 
-> **没有 APK 下载按钮？** 刀路速览是 **PWA（渐进式 Web 应用）**，不在应用商店发布，也不需要下载安装包。线上版的安装入口在页面顶部琥珀色的 **「安装」** 按钮（电脑上显示「安装 App」）；点开后按提示添加到主屏幕即可，装好后有独立图标、全屏界面和离线缓存，用起来和普通 App 一样。
+> **两种安装方式**：Android 用户可以直接下载安装离线 APK（见下方《Android APK（离线安装包）》）；也可以继续把网页当作 **PWA（渐进式 Web 应用）** 使用。网页端的安装入口在页面顶部琥珀色的 **「安装」** 按钮（电脑上显示「安装 App」）；点开后按提示添加到主屏幕即可，不需要应用商店，装好后有独立图标、全屏界面和离线缓存。
 
 1. 用手机 **Chrome** 或 **Safari** 打开 `https://xxxhao.github.io/toolpath-lens/`，保持联网完成首次加载。**不要在微信 / QQ 等内置浏览器中直接安装**；如果已经在那里打开，请点右上角「···」→「在浏览器打开」，或复制页面里的安装地址到系统浏览器。
 2. 点页面顶部琥珀色的 **「安装」** 按钮（电脑上是「安装 App」）：如果浏览器已就绪，会看到 **「一键安装到主屏」**，按系统弹窗确认即可；否则弹层会按设备显示步骤。**Android**：浏览器右上角「⋮」→「安装应用」或「添加到主屏幕」；**iPhone / iPad**：Safari 底部「分享」→「添加到主屏幕」→「添加」。
@@ -81,7 +82,19 @@ npm run preview
 
 > **离线边界**：没有安装到 PWA 或未完成首次资源加载时，离线不可用；清理站点数据或卸载 PWA 会同时清除离线缓存和本地文件库，请先导出重要程序。
 
-项目已发布到 GitHub Pages，手机可直接访问 `https://xxxhao.github.io/toolpath-lens/`；安装入口就是页面顶部「安装」按钮。GitHub Releases 只提供源码与版本说明，不发布 APK。本仓库当前由 `gh-pages` 分支提供静态构建；如后续在具备 `workflow` 权限的账号下补充 `.github/workflows` 的 Pages 工作流，请把仓库 **Settings → Pages** 的 Source 改为 **GitHub Actions**。
+项目已发布到 GitHub Pages，网页端可直接访问 `https://xxxhao.github.io/toolpath-lens/`；安装入口就是页面顶部「安装」按钮。GitHub Releases 同时提供 Android APK、源码与版本说明。本仓库当前由 `gh-pages` 分支提供网页静态构建；如后续在具备 `workflow` 权限的账号下补充 `.github/workflows` 的 Pages 工作流，请把仓库 **Settings → Pages** 的 Source 改为 **GitHub Actions**。
+
+### Android APK（离线安装包）
+
+不想走“浏览器添加到主屏幕”？可以直接下载安装 APK：
+
+- **下载**：[toolpath-lens-v0.1.0-android.apk](https://github.com/xxxhao/toolpath-lens/releases/download/v0.1.0/toolpath-lens-v0.1.0-android.apk)（约 8.1 MB，要求 **Android 10 / API 29 及以上**）
+- **校验**：SHA-256 `13135E9C707A9D2A26D30B1832B593B446E0EBC4166F8C4D56864A22BC2B4459`；包名 `io.github.xxxhao.toolpathlens`，版本 0.1.0，APK v2 签名。
+- **安装**：把 APK 下载到手机 → 用文件管理器打开 → 如系统提示“未知来源 / 安装未知应用”，允许当前文件管理器或浏览器安装 → 确认安装。首次打开即可完全离线使用（页面、字体、OCR worker/WASM 与英文模型都已打包）。
+- **功能**：系统相册选择、拍照、文件导入、程序库、本地 OCR、刀路模拟与回放；点“导出”会保存 `.nc` 到 `下载/ToolpathLens/`。
+- **源码与构建**：Android WebView 壳位于 `android/`，构建说明见 [android/README.md](android/README.md)。
+- **验证说明**：APK 已在本地完成构建、v2 签名、资源结构与包内容校验；也在与 APK 相同的相对 base 资源目录、`.gz → .gz.bin` 映射和 `ToolpathNative` 桥环境下通过相册选择、OCR 与导出验证。由于构建环境没有 Android 设备或模拟器，**尚未在真实 Android 手机上做运行时测试**；如相册、拍照或导出在你的机型上异常，请到 GitHub Issues 反馈机型和 Android 版本。
+
 
 ## 使用流程
 
@@ -145,6 +158,7 @@ npm run preview
 | 刀路绘制 | Canvas 2D 自研投影与交互（`src/components/ToolpathViewer.tsx`） |
 | 本地 OCR | Tesseract.js 7（WASM、LSTM-only，英文 `best_int` 量化模型）、自研图像增强、分辨率适配与 G 代码语法清洗 |
 | PWA | vite-plugin-pwa 2（Workbox `generateSW`）、Web App Manifest、离线预缓存 |
+| Android 壳 | 原生 WebView + `shouldInterceptRequest` 资源映射、`WebChromeClient` 相册/拍照、`ToolpathNative` 导出桥；Gradle 8.7 / AGP 8.6.1 / JDK 17 |
 | 测试与交付 | Vitest、Playwright Core（本机 Chrome 验证与图标渲染）、GitHub Pages 在线演示（`gh-pages` 分支） |
 
 更详细的数据流与扩展点见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
@@ -159,6 +173,7 @@ npm run preview
 │  ├─ components/    # 代码编辑器、刀路视图/回放、文件库、设置等界面
 │  ├─ lib/           # 本地存储、播放时间轴与格式化工具
 │  └─ App.tsx        # 页面编排与工作流状态（具体入口随实现更新）
+├─ android/         # Android 离线 WebView 壳源码与 Gradle 配置（APK 构建产物、assets 与签名不入库）
 ├─ public/
 │  ├─ icons/         # favicon 与 PWA 图标（可复现生成）
 │  └─ ocr/           # 生成物，不提交：worker / core / lang 模型
@@ -166,7 +181,8 @@ npm run preview
 │  ├─ setup-ocr-assets.mjs   # 复制本地 OCR worker / WASM / 语言模型
 │  ├─ generate-icons.mjs     # 生成品牌 SVG/PNG 图标
 │  ├─ make_sample_image.py   # 重建 OCR 示例程序单
-│  └─ e2e-smoke.mjs          # 桌面/手机/OCR/离线 PWA 冒烟测试
+│  ├─ prepare-android-assets.mjs # 为 APK 准备内置 Web/OCR 资源（相对 base + 关闭 PWA）
+│  └─ e2e-smoke.mjs          # 桌面/手机/OCR/离线 PWA/安装流程冒烟测试
 ├─ tests/           # 核心 79 项 + OCR 45 项单元测试
 ├─ docs/            # 架构、路线图、README 截图（docs/screenshots）
 ├─ .github/         # Issue / PR 模板与仓库治理
@@ -179,11 +195,12 @@ npm run preview
 npm run typecheck     # tsc --noEmit
 npm run test:run      # Vitest 单次运行
 npm run build         # 类型检查 + Vite 生产构建（含 PWA 预缓存清单）
-npm run e2e           # 自动构建生产包，并用本机 Chrome/Edge 跑桌面、手机、OCR 与离线 PWA 冒烟
+npm run android:assets # 构建并拷贝 APK 内置资源（详见 android/README.md，需要 JDK 17 + Android SDK 34 + Gradle 8.7）
+npm run e2e           # 自动构建生产包，并用本机 Chrome/Edge 跑桌面、手机、OCR、离线 PWA 与安装指引冒烟
 npm run icons         # 重新生成品牌图标（需要本机 Chrome/Edge，或设置 CHROME_PATH）
 ```
 
-`npm run e2e` 需要本机 Chrome、Edge 或 Chromium；不在默认路径时设置 `CHROME_PATH`。脚本生成测试截图到 `test-results/e2e/`。当前自动化覆盖：桌面工作台与画布渲染、手机四页导航、设置与偏置、回放进度、诊断跳转、四种方言示例、导入/导出/删除/持久化、示例拍照本地 OCR、Service Worker 离线重载与离线 OCR。
+`npm run e2e` 需要本机 Chrome、Edge 或 Chromium；不在默认路径时设置 `CHROME_PATH`。脚本生成测试截图到 `test-results/e2e/`。当前自动化覆盖：桌面工作台与画布渲染、手机四页导航、设置与偏置、回放进度、诊断跳转、四种方言示例、导入/导出/删除/持久化、相册按钮调起原生文件选择器、示例拍照本地 OCR、Service Worker 离线重载与离线 OCR、安装入口/Android 与 iPhone 指引以及 `beforeinstallprompt` 一键安装。
 
 贡献前请至少保证 `test:run` 与 `build` 通过。
 

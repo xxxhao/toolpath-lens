@@ -35,6 +35,8 @@ interface FilesScreenProps {
   activeId: string | null;
   canInstall: boolean;
   isStandalone: boolean;
+  /** 在 Android 离线 APK 中隐藏 PWA 安装卡片。 */
+  nativeApp: boolean;
   onInstall: () => void;
   onOpenProgram: (id: string) => void;
   onDeleteProgram: (id: string) => void;
@@ -49,6 +51,7 @@ export default function FilesScreen({
   activeId,
   canInstall,
   isStandalone,
+  nativeApp,
   onInstall,
   onOpenProgram,
   onDeleteProgram,
@@ -167,6 +170,7 @@ export default function FilesScreen({
           </div>
         </section>
 
+        {!nativeApp && (
         <section className="install-card" aria-label="安装到主屏">
           <div className="install-icon"><Smartphone size={22} /></div>
           <div className="install-text">
@@ -185,6 +189,7 @@ export default function FilesScreen({
             </button>
           )}
         </section>
+        )}
 
         <div className="info-grid">
           <div className="info-tile">

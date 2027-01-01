@@ -12,3 +12,14 @@ Thumbs.db
 .tmp-*
 /.tmp-ocr-verify/
 .memsearch/
+
+# Android offline shell (generated assets, local SDK config and signing key are not committed)
+android/.gradle/
+android/.idea/
+android/local.properties
+android/keystore/
+android/build/
+android/app/build/
+android/app/src/main/assets/public/
+*.iml
+release/

@@ -270,7 +270,7 @@ await android.locator('.install-pill').click();
 await android.locator('.isheet-panel').waitFor({ state: 'visible' });
 const androidGuide = await android.locator('.isheet-panel').innerText();
 check(androidGuide.includes('安装到手机') && androidGuide.includes('添加到主屏幕'), 'Android guide explains Add to Home screen');
-check(androidGuide.includes('为什么没有 APK 下载'), 'install guide explains PWA versus APK');
+check(androidGuide.includes('PWA 和 Android APK 怎么选'), 'install guide explains PWA versus APK');
 check((await android.locator('#install-url').innerText()).startsWith('http'), 'install guide shows a copyable URL');
 await shot(android, 'mobile-install.png');
 await android.locator('.isheet-close').click(); await android.waitForTimeout(200);

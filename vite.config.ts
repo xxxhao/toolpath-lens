@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       VitePWA({
+        disable: env.VITE_DISABLE_PWA === '1',
         strategies: 'generateSW',
         registerType: 'autoUpdate',
         injectRegister: 'auto',

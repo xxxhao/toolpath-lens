@@ -145,7 +145,7 @@ export default function InstallSheet({ canInstall, standalone, installUrl, onClo
         : device.platform === 'ios'
           ? 'iPhone / iPad 不需要下载安装包：用 Safari 把当前网页添加到主屏幕即可。'
           : device.platform === 'android'
-            ? 'Android 不需要下载 APK：用 Chrome 或系统浏览器把当前网页安装到主屏幕即可。'
+            ? '用 Chrome 或系统浏览器把当前网页添加到主屏幕即可；也可以从 GitHub Releases 下载 Android 离线 APK 直接安装。'
             : '电脑浏览器可以把它装成独立窗口应用；手机安装请把下方链接发送到手机，用系统浏览器打开。';
   const statusIcon: ReactNode = standalone
     ? <CircleCheck size={22} />
@@ -216,8 +216,8 @@ export default function InstallSheet({ canInstall, standalone, installUrl, onClo
           )}
 
           <div className="isheet-faq">
-            <strong><Info size={14} /> 为什么没有 APK 下载？</strong>
-            <p>刀路速览是 <b>PWA（渐进式 Web 应用）</b>。添加到主屏幕后会有独立图标、全屏界面和离线缓存，体验类似普通 App。它不在应用商店发布，所以 GitHub Releases 提供的是源码与版本说明，而不是 APK 安装包。</p>
+            <strong><Info size={14} /> PWA 和 Android APK 怎么选？</strong>
+            <p>刀路速览提供两种安装方式：网页端 <b>PWA</b>（按上面的步骤添加到主屏幕，无需应用商店），以及 <a href="https://github.com/xxxhao/toolpath-lens/releases/latest" target="_blank" rel="noreferrer noopener">Android 离线 APK</a>（从 GitHub Releases 下载，Android 10+，安装包已内置 OCR 资源）。微信内不方便使用浏览器时，直接下载 APK 安装即可。</p>
           </div>
         </div>
 
